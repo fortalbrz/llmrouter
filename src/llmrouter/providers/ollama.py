@@ -14,6 +14,7 @@ import httpx
 
 from llmrouter._util import getenv_first, module_available, require_module
 from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
+from llmrouter.errors import LLMError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_SERVER = "http://localhost:11434"
 _PROBE_TIMEOUT_S = 2.0
 _REQUEST_TIMEOUT_S = 1200.0
+_RETRYABLE_STATUS = frozenset({408, 409, 425, 429})
 
 
 def ollama_server_url() -> str:
@@ -117,5 +119,12 @@ class OllamaChat(BaseChat):
         if max_tokens:
             options["num_predict"] = max_tokens
         client = ollama.Client(host=self.base_url, timeout=self.timeout)
-        for chunk in client.chat(model=self.model, messages=messages, stream=True, options=options):
-            yield chunk.message.content or ""
+        try:
+            for chunk in client.chat(model=self.model, messages=messages, stream=True, options=options):
+                yield chunk.message.content or ""
+        except ollama.ResponseError as exc:
+            if exc.status_code in _RETRYABLE_STATUS or exc.status_code >= 500:
+                raise TransientLLMError(f"Ollama HTTP {exc.status_code}: {exc.error}") from exc
+            raise LLMError(f"Ollama HTTP {exc.status_code}: {exc.error}") from exc
+        except (ConnectionError, httpx.TransportError) as exc:
+            raise TransientLLMError(f"Cannot reach Ollama at {self.base_url}: {exc}") from exc

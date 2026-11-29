@@ -161,7 +161,8 @@ class TestHelpers:
         assert prompt.rstrip().endswith("last User message.")
 
     def test_provider_str_is_the_identifier(self):
-        assert str(Provider.GEMINI_CLI) == "gemini-cli"
+        assert str(Provider.ANTIGRAVITY) == "antigravity"
+        assert str(Provider.CODEX) == "codex"
         assert Provider("ollama") is Provider.OLLAMA
 
     def test_status_to_dict(self):

@@ -1,10 +1,10 @@
 # llmrouter
 
-**One chat interface, seven LLM backends, automatic provider detection.**
+**One chat interface, eight LLM backends, automatic provider detection – thread-safe and async.**
 
-`llmrouter` gives Python programs a single, small API (`create_chat()` → `chat()` / `chat_stream()`) on top of
-Claude (Agent SDK or API), Gemini (API or CLI), Ollama and llama.cpp. If you do not choose a provider, it probes
-all of them in a fixed priority order and uses the first one that works.
+`llmrouter` gives Python programs a single, small API (`create_chat()` → `chat()` / `chat_stream()` / `achat()`) on top
+of Claude (Agent SDK or API), Gemini (API or Antigravity CLI), OpenAI Codex, Ollama and llama.cpp. If you do not choose a
+provider, it probes all of them in a fixed priority order and uses the first one that works.
 
 ```python
 from llmrouter import create_chat
@@ -22,22 +22,27 @@ print(chat.chat("Name three primary colours."))
 
 1. [Why](#why) · 2. [Install](#install) · 3. [Quick start](#quick-start) ·
 4. [How a provider is chosen](#how-a-provider-is-chosen) · 5. [Provider guides](#provider-guides) ·
-6. [Python API](#python-api) · 7. [Command line](#command-line) · 8. [Environment variables](#environment-variables) ·
-9. [Recipes](#recipes) · 10. [Errors and resilience](#errors-and-resilience) · 11. [Troubleshooting](#troubleshooting) ·
-12. [Using llmrouter in another project](#using-llmrouter-in-another-project) · 13. [Development](#development) ·
-14. [Verification status](#verification-status)
+6. [Python API](#python-api) · 7. [Concurrency, async and robustness](#concurrency-async-and-robustness) ·
+8. [Command line](#command-line) · 9. [Environment variables](#environment-variables) · 10. [Recipes](#recipes) ·
+11. [Errors and resilience](#errors-and-resilience) · 12. [Troubleshooting](#troubleshooting) ·
+13. [Using llmrouter in another project](#using-llmrouter-in-another-project) · 14. [Development](#development) ·
+15. [Verification status](#verification-status)
 
 ---
 
 ## Why
 
-* **One API.** The same `chat()` / `chat_stream()` / history calls work everywhere.
-* **Bring whatever you have.** A Claude subscription token, a Claude login, an API key, a Gemini key, a Gemini
-  account, a local Ollama or a llama.cpp server – whichever is available gets used.
+* **One API.** The same `chat()` / `chat_stream()` / `achat()` / history calls work everywhere.
+* **Bring whatever you have.** A Claude subscription token or login, an API key, a Google AI Pro/Ultra plan through the
+  Antigravity CLI, a ChatGPT plan through Codex, a local Ollama or llama.cpp – whichever is available gets used.
 * **Deterministic auto-detection**, only when you did not pick a provider (see [below](#how-a-provider-is-chosen)).
+* **Thread-safe and async.** A chat can be shared between threads and tasks (turns are serialised, history never
+  interleaves); `achat_stream` never blocks the event loop and cancels cleanly.
+* **Robust.** Timeouts everywhere, bounded retries for transient failures (only before any output, so text is never
+  duplicated), input validation, and rollback of failed or aborted turns.
 * **Tiny core.** The only hard dependency is `httpx`; every provider SDK is an optional extra, imported lazily.
-* **Never mistakes an error for an answer.** Every failure is an `LLMError`; a failed turn never pollutes history.
-* **LLM friendly.** `llms.txt`, `llms-full.txt`, `AGENTS.md`, JSON provider catalogue, and exhaustive docstrings.
+* **Never mistakes an error for an answer.** Every failure is an `LLMError`.
+* **LLM friendly.** `llms.txt`, `llms-full.txt`, `AGENTS.md`, JSON provider catalogue, exhaustive docstrings.
 
 ## Install
 
@@ -58,8 +63,9 @@ pip install "llmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
 | `claude-agent` | `claude-agent-sdk` | `claude-agent-token`, `claude-agent-login` |
 | `anthropic` | `anthropic` | `anthropic` |
 | `gemini` | `google-genai` | `gemini` |
+| `codex` | `openai-codex` (official Codex Python SDK, `import openai_codex`) | `codex` (optional: the Codex CLI also works) |
 | `ollama` | `ollama` | `ollama` |
-| *(none)* | – | `gemini-cli`, `llamacpp` (only need `httpx` / a binary) |
+| *(none)* | – | `antigravity` (external `agy` binary), `llamacpp` (only needs `httpx`) |
 | `all` | all of the above | everything |
 
 Requires Python ≥ 3.10.
@@ -84,8 +90,13 @@ print(chat.chat("And a canon?"))  # remembers the previous turn
 for token in chat.chat_stream("Write a haiku about rain."):
     print(token, end="", flush=True)
 
-# 5. One-shot helper (no chat object to keep around).
-from llmrouter import complete
+# 5. Async (never blocks the event loop).
+reply = await chat.achat("hello")
+async for token in chat.achat_stream("hello again"):
+    print(token, end="")
+
+# 6. One-shot helpers (sync and async).
+from llmrouter import complete, acomplete
 
 print(complete("Translate 'bom dia' to English", provider="claude"))
 ```
@@ -97,7 +108,7 @@ Provider selection has exactly two modes:
 1. **A provider is set** – by the `provider` argument, `--provider`, or the `LLMROUTER_PROVIDER` environment
    variable (argument wins over variable). That provider is used. **No probing happens.** If it is unusable you get
    a precise error (missing credential, missing SDK, …). An unknown name is an error, never a silent fallback.
-2. **No provider is set** (`None`, `""` or `"auto"`) – **auto-detection** walks all seven providers in this order and
+2. **No provider is set** (`None`, `""` or `"auto"`) – **auto-detection** walks all eight providers in this order and
    uses the first whose cheap probe succeeds:
 
 | # | Provider id | Backend | "Available" means |
@@ -106,24 +117,28 @@ Provider selection has exactly two modes:
 | 2 | `claude-agent-login` | Claude Agent SDK + interactive CLI login | SDK installed **and** `claude auth status` reports `loggedIn` |
 | 3 | `anthropic` | Anthropic API (`ANTHROPIC_API_KEY`) | key set **and** `anthropic` installed |
 | 4 | `gemini` | `google-genai` (`GEMINI_API_KEY`) | key set **and** `google-genai` installed |
-| 5 | `gemini-cli` | Gemini CLI via `subprocess` (Google account OAuth) | `gemini` on `PATH` **and** `~/.gemini/oauth_creds.json` exists |
-| 6 | `ollama` | Ollama server | `ollama` installed **and** `GET /api/tags` answers |
-| 7 | `llamacpp` | llama.cpp `llama-server` | `GET /health` answers 200 |
+| 5 | `antigravity` | Antigravity CLI `agy` via `subprocess` (Google account OAuth) | `agy` found **and** its state directory `~/.gemini/antigravity-cli` exists |
+| 6 | `codex` | OpenAI Codex: official Python SDK or CLI (ChatGPT sign-in) | SDK **or** `codex` CLI installed **and** `codex login status` succeeds |
+| 7 | `ollama` | Ollama server | `ollama` installed **and** `GET /api/tags` answers |
+| 8 | `llamacpp` | llama.cpp `llama-server` | `GET /health` answers 200 |
 
 Probes are cheap and side-effect free: **no tokens are spent**. If none works, `NoProviderAvailableError` lists the
 reason for every provider. The choice is logged at `INFO` (logger `llmrouter.registry`).
 
 ```bash
-llmrouter providers      # probe all seven and show why each is (un)available
+llmrouter providers      # probe all eight and show why each is (un)available
 llmrouter detect         # print the provider auto-detection would pick
 ```
 
 Accepted spellings (case-insensitive, `_`/space ≡ `-`): the canonical ids above, plus aliases such as `claude`
 (= `anthropic`, backward compatible), `claude-oauth`, `claude-login`, `claude-agent`, `google`, `google-genai`,
-`gemini-oauth`, `llama.cpp`, `llama-server`. Full list: `llmrouter describe`.
+`agy`, `antigravity-cli`, `openai-codex`, `codex-sdk`, `llama.cpp`, `llama-server`. Full list: `llmrouter describe`.
 
-> **Note on the default.** Because auto-detection prefers paid-for Claude credentials, a machine that has
-> `ANTHROPIC_API_KEY` set will use it when you give no provider. To stay local, set `LLMROUTER_PROVIDER=ollama`.
+> **`gemini-cli` was removed.** Google ended "Sign in with Google" for individual accounts in the legacy Gemini CLI,
+> so the id now resolves (with a deprecation warning) to `antigravity`. See [provider 5](#5-antigravity--antigravity-cli-agy).
+
+> **Note on the default.** Because auto-detection prefers Claude, a machine that has `ANTHROPIC_API_KEY` set will use it
+> when you give no provider. To stay local, set `LLMROUTER_PROVIDER=ollama`.
 
 ## Provider guides
 
@@ -135,10 +150,16 @@ Uses your Claude subscription through the official [Claude Agent SDK].
 
 ```bash
 pip install "llmrouter[claude-agent] @ git+https://github.com/fortalbrz/llmrouter.git"
-claude setup-token                      # one-off: creates a long-lived token
+claude setup-token                      # one-off: creates a long-lived OAuth token (valid for 1 year)
 export CLAUDE_CODE_OAUTH_TOKEN=...      # PowerShell: $env:CLAUDE_CODE_OAUTH_TOKEN = "..."
 llmrouter ask -p claude-agent-token "hello"
 ```
+
+`claude setup-token` prints the token **once** (the screenshot below has it redacted) and tells you how to use it:
+
+![claude setup-token creating a long-lived authentication token](docs/img/img_claude_oath_001.png)
+
+Store the token securely (a secret manager or your shell profile) – it cannot be shown again.
 
 * Model: `CLAUDE_AGENT_MODEL` / `CLAUDE_MODEL` or `model=` (alias such as `sonnet`, or a full id). Blank = CLI default.
 * The SDK is used as **plain chat**: all built-in tools are disabled, one turn, no project settings loaded.
@@ -157,7 +178,7 @@ llmrouter ask -p claude-agent-login "hello"
 * Detection runs `claude auth status` with credential variables blanked, so an exported API key can never be
   mistaken for a login. If the CLI cannot be run, `~/.claude/.credentials.json` is used as evidence.
 * `CLAUDE_CLI_PATH` points at a specific `claude` binary (the SDK's bundled binary is the last fallback).
-* All other behaviour and limits are identical to tier 1.
+* All other behaviour and limits are identical to provider 1.
 
 ### 3. `anthropic` – Claude API key
 
@@ -168,7 +189,7 @@ llmrouter ask -p anthropic "hello"
 ```
 
 * Default model `claude-opus-5-5`; override with `model=`, `CLAUDE_MODEL` or `ANTHROPIC_MODEL`.
-* Streams through the official SDK. `max_tokens` defaults to 16000 (the API requires one).
+* Streams through the official SDK with a 10-minute timeout. `max_tokens` defaults to 16000 (the API requires one).
 * **`temperature` is intentionally never sent**: current Claude models and API versions reject sampling
   parameters. It is accepted by the common API and ignored here.
 * For models that support it, the server-side refusal fallback is enabled (`AnthropicChat(fallbacks=False)` opts
@@ -184,28 +205,124 @@ llmrouter ask -p gemini "hello"
 
 * Default model `gemini-3.5-flash`; override with `model=` or `GEMINI_MODEL`.
 * Supports `temperature` and `max_tokens` (`max_output_tokens`) and a real system instruction.
+* HTTP 429/5xx are retried; other API errors fail immediately.
 
-### 5. `gemini-cli` – Gemini CLI with a Google account (OAuth)
+### 5. `antigravity` – Antigravity CLI (`agy`)
 
-For local, personal automation: no API key, the Gemini CLI signed in with your Google account is driven through
-`subprocess` in non-interactive (headless) mode.
+**Background.** On **2026-06-18** Google ended "Sign in with Google" (OAuth) in the legacy Gemini CLI
+(`@google/gemini-cli`) for individual accounts – Free, Google AI Pro and Google AI Ultra. The legacy CLI now only
+works with Enterprise licences or a paid / AI Studio API key. Individual users were moved to the **Antigravity CLI**
+(binary name **`agy`**), a standalone binary (no Node.js required) that uses your Google AI Pro/Ultra quota.
+llmrouter therefore drives `agy` in headless mode through `subprocess`; if you have a Gemini **API key** instead, use
+provider 4 (`gemini`).
 
-```bash
-npm install -g @google/gemini-cli
-gemini                                    # one-off: sign in with Google in the browser
-llmrouter ask -p gemini-cli "hello"
+**Install** – pick your platform, then check it:
+
+```powershell
+# Windows PowerShell
+irm https://antigravity.google/cli/install.ps1 | iex
+# (long form of the same command)
+Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression
 ```
 
-* The prompt is sent on **stdin** (`gemini -p "<instruction>"` appends it), so size and quoting are never an
-  issue; no shell is involved. Output is streamed as it is printed.
-* `GEMINI_CLI_PATH` selects the executable (use it if Google ships a successor binary); `GEMINI_CLI_TIMEOUT`
-  (default 600 s) kills a hung process; `GEMINI_CLI_HOME` relocates `.gemini/oauth_creds.json`;
-  `GEMINI_CLI_MODEL` / `model=` passes `-m`.
-* `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `GOOGLE_GENAI_USE_VERTEXAI` are removed from the child's environment so
-  the OAuth login is what gets used.
-* `temperature` and `max_tokens` are not exposed by the CLI and are ignored.
+```bash
+# Linux, macOS and WSL
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+```
 
-### 6. `ollama` – Ollama server
+```bash
+agy --version      # verify the installation (open a new terminal if the command is not found)
+agy                # first run: sign in with your Google account
+```
+
+The installer puts the binary in `%LOCALAPPDATA%\agy\bin` (Windows) or `~/.local/bin` (Linux/macOS/WSL); llmrouter also
+looks there if `PATH` was not updated yet. Running `agy` once starts the OAuth sign-in: your browser opens
+automatically, or – over SSH/WSL without a browser – the terminal prints a URL and waits for the authorization code:
+
+![agy first run: browser sign-in and authorization-code prompt in Windows PowerShell](docs/img/img_antigravity_oath_001.png)
+
+After signing in, use it from Python or the shell:
+
+```bash
+agy -p "In one sentence, what is a git rebase?"     # what llmrouter runs under the hood (headless)
+llmrouter ask -p antigravity "hello"
+```
+
+```python
+from llmrouter import create_chat
+
+chat = create_chat("antigravity", "gemini-3.8-flash-medium")  # slugs: run `agy models`
+```
+
+**Optional – the Python SDK.** `pip install google-antigravity` installs Google's *Antigravity SDK* for building your
+own agents in Python (async `Agent`, preview; it authenticates with a Gemini API key). It is a separate product and is
+**not needed** by llmrouter, which uses the CLI.
+
+* How it runs: `agy -p "<prompt>" --output-format stream-json --disable-slash-commands [--model slug] [--mode mode]`, in an **empty temporary
+  directory** (the agent has no project files), with stdin closed. The answer streams from `agent_response`
+  `text_delta` events and is reconciled with the final `result.response`, so nothing is duplicated or lost.
+* The prompt is one command-line argument: llmrouter refuses prompts over 30 000 characters on Windows (120 000
+  elsewhere) with a clear error – use another provider for those.
+* Env: `AGY_CLI_PATH` (binary), `AGY_CLI_TIMEOUT` (default 600 s), `AGY_CLI_MODEL`, `AGY_CLI_MODE`
+  (`accept-edits` | `auto` | `plan`; unset = CLI default).
+* **Availability is a heuristic.** `agy` has no "am I signed in?" command and keeps the sign-in in the OS keyring, so the
+  free probe combines three signals: the binary exists, `~/.gemini/antigravity-cli` exists (created by the first run), and
+  the tail of the CLI's own `cli.log` does not contain `You are not logged into Antigravity` (which `agy` logs whenever it
+  runs unauthenticated). If the probe is wrong, the first request fails with a clear "run `agy` once and finish the
+  browser sign-in" error (the OAuth URL that `agy` prints is never echoed).
+* **Heads-up:** run headless while *not* signed in, `agy` starts its interactive OAuth flow (it tries to open your browser)
+  and exits with status 1. Sign in once with `agy` before using the provider.
+* `--disable-slash-commands` is always passed, so a prompt that starts with `/` can never run a CLI command.
+* `temperature` and `max_tokens` are not exposed by the CLI and are ignored. A `.cmd`/`.bat` wrapper is rejected
+  (use the native binary).
+
+### 6. `codex` – OpenAI Codex (official Python SDK + CLI)
+
+OpenAI includes Codex usage in **ChatGPT Plus, Pro and Business** plans, so you can use your subscription instead of
+an API key.
+
+```powershell
+# Windows PowerShell (or any shell with Node.js)
+npm install -g @openai/codex
+codex          # first run: choose "Sign in with ChatGPT" to authenticate via OAuth on your subscription
+```
+
+Run `codex` and choose **Sign in with ChatGPT** (instead of an API key): a browser flow authenticates you and the
+credentials are cached in `~/.codex/auth.json`. Check it any time with `codex login status`.
+Standalone installers (no npm) also exist: Windows
+`powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"`, macOS/Linux
+`curl -fsSL https://chatgpt.com/codex/install.sh | sh`.
+
+Then add the **official Python SDK** (recommended – it streams token deltas and ships its own pinned runtime, so the
+CLI is optional):
+
+```bash
+pip install "llmrouter[codex] @ git+https://github.com/fortalbrz/llmrouter.git"   # installs openai-codex (import openai_codex)
+llmrouter ask -p codex "hello"
+```
+
+```python
+from llmrouter import create_chat
+
+chat = create_chat("codex")  # SDK when installed, else the CLI
+chat = create_chat("codex", backend="cli")  # force `codex exec` (also "sdk" / "auto")
+```
+
+* Transports (`backend=`): **`sdk`** – `openai_codex` starts a pinned `codex app-server` and streams
+  `item/agentMessage/delta` notifications; **`cli`** – `codex exec --skip-git-repo-check -s read-only -` with the prompt on
+  stdin; **`auto`** (default) – SDK if installed, otherwise CLI.
+* Both run as **plain chat**: read-only sandbox, approvals denied (SDK `ApprovalMode.deny_all`) / never asked
+  (`exec`), an empty temporary working directory, no stored session. The system prompt becomes the SDK's developer
+  instructions (a `<system>` block for the CLI).
+* Model: `model=`, `CODEX_MODEL`, else the account's Codex default. Env: `CODEX_CLI_PATH`, `CODEX_HOME`
+  (default `~/.codex`), `CODEX_TIMEOUT` (default 600 s).
+* The probe runs `codex login status` (exit 0 = credentials present) and never echoes its output (it can contain a
+  masked key). It cannot validate the credential: an expired or revoked key surfaces on the first request as a clear
+  "not authenticated: run `codex` and choose Sign in with ChatGPT" error. *Note:* if `codex login status` says "API key",
+  usage is billed at API rates, not on your ChatGPT plan – sign in with ChatGPT to use the plan.
+* `temperature` and `max_tokens` are not supported by Codex and are ignored. Server-busy errors are retried.
+
+### 7. `ollama` – Ollama server
 
 ```bash
 pip install "llmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
@@ -215,9 +332,9 @@ llmrouter ask -p ollama -m qwen3:8b "hello"
 
 * URL: `base_url=`, else `OLLAMA_SERVER` / `OLLAMA_HOST`, else `http://localhost:11434`.
 * Model: `model=`, else `OLLAMA_MODEL`, else `qwen3:8b`. Surrounding whitespace is stripped.
-* Supports `temperature` and `max_tokens` (`num_predict`).
+* Supports `temperature` and `max_tokens` (`num_predict`). Connection failures and HTTP 429/5xx are retried.
 
-### 7. `llamacpp` – llama.cpp `llama-server`
+### 8. `llamacpp` – llama.cpp `llama-server`
 
 Talks to the server's OpenAI-compatible `/v1/chat/completions` endpoint. Start the server with the **`--jinja`**
 option so the model's own chat template is used:
@@ -230,7 +347,8 @@ llmrouter ask -p llamacpp "hello"
 * URL: `base_url=` / `LLAMACPP_SERVER` (default `http://localhost:8080`); bearer token from `LLAMACPP_API_KEY` when
   the server uses `--api-key`.
 * `chat_template_kwargs={"enable_thinking": False}` forwards Jinja template variables.
-* Let Python run the server for you (it waits for `/health`, stops on exit):
+* Connection failures and HTTP 429/5xx are retried before any output.
+* Let Python run the server for you (it waits for `/health`, stops on exit, and is safe to start from several threads):
 
 ```python
 from llmrouter import LlamaCppChat, LlamaCppServer
@@ -245,18 +363,19 @@ with LlamaCppServer("model.gguf", port=8080, extra_args=("-c", "8192", "-ngl", "
 
 ### Capability matrix
 
-| Provider | System prompt | `temperature` | `max_tokens` | Streaming | Needs network |
-|---|---|---|---|---|---|
-| `claude-agent-token` | yes | ignored | ignored | yes | yes |
-| `claude-agent-login` | yes | ignored | ignored | yes | yes |
-| `anthropic` | yes | never sent | yes | yes | yes |
-| `gemini` | yes | yes | yes | yes | yes |
-| `gemini-cli` | yes (prefixed) | ignored | ignored | yes | yes |
-| `ollama` | yes | yes | yes | yes | local |
-| `llamacpp` | yes | yes | yes | yes | local |
+| Provider | System prompt | `temperature` | `max_tokens` | Streaming | Retries (transient) | Network |
+|---|---|---|---|---|---|---|
+| `claude-agent-token` | yes | ignored | ignored | yes | – | yes |
+| `claude-agent-login` | yes | ignored | ignored | yes | – | yes |
+| `anthropic` | yes | never sent | yes | yes | SDK-internal | yes |
+| `gemini` | yes | yes | yes | yes | 429/5xx | yes |
+| `antigravity` | yes (prefixed) | ignored | ignored | yes | – | yes |
+| `codex` | yes | ignored | ignored | yes (SDK) / final message (CLI) | server busy | yes |
+| `ollama` | yes | yes | yes | yes | connection, 429/5xx | local |
+| `llamacpp` | yes | yes | yes | yes | connection, 429/5xx | local |
 
-> Using a Claude or Google *subscription* login from scripts is meant for **your own local automation**. Check the
-> current terms of the respective service before using it in anything shared or commercial.
+> Using a Claude, Google or ChatGPT *subscription* login from scripts is meant for **your own local automation**. Check
+> the current terms of the respective service before using it in anything shared or commercial.
 
 ## Python API
 
@@ -264,10 +383,12 @@ with LlamaCppServer("model.gguf", port=8080, extra_args=("-c", "8192", "-ngl", "
 from llmrouter import (
     create_chat,
     complete,  # factory + one-shot
+    acreate_chat,
+    acomplete,  # async versions
     detect_provider,
-    resolve_provider,  # selection
+    resolve_provider,  # selection (adetect_provider is the async one)
     probe_provider,
-    probe_providers,  # diagnostics (never raise)
+    probe_providers,  # diagnostics (never raise; aprobe_providers is async)
     normalize_provider,
     provider_names,
     describe,
@@ -278,12 +399,15 @@ from llmrouter import (
     ProviderUnavailableError,
     NoProviderAvailableError,
     UnknownProviderError,
+    InvalidRequestError,
+    ChatBusyError,
+    TransientLLMError,
     # concrete classes: AnthropicChat, ClaudeAgentTokenChat, ClaudeAgentLoginChat, GeminiChat,
-    #                   GeminiCliChat, OllamaChat, LlamaCppChat, LlamaCppServer
+    #   AntigravityChat, CodexChat, OllamaChat, LlamaCppChat, LlamaCppServer
 )
 ```
 
-### `create_chat(provider=None, model=None, *, models=None, **kwargs) -> BaseChat`
+### `create_chat(provider=None, model=None, *, models=None, default_models=None, **kwargs) -> BaseChat`
 
 | Argument | Meaning |
 |---|---|
@@ -291,7 +415,7 @@ from llmrouter import (
 | `model` | model for the selected provider (blank → env var → provider default) |
 | `models` | `{provider: model}` map – use it with auto-detection, where the winner is unknown in advance; wins over `model` |
 | `default_models` | `{provider: model}` application defaults; lowest precedence (below the provider's env var) |
-| `**kwargs` | provider options: `base_url`, `timeout`, `fallbacks`, `chat_template_kwargs`, … (bad options → `LLMError`) |
+| `**kwargs` | provider options: `base_url`, `timeout`, `backend`, `mode`, `fallbacks`, `chat_template_kwargs`, … (bad options → `LLMError`) |
 
 ```python
 chat = create_chat(
@@ -312,25 +436,99 @@ Model precedence (highest first): `models[provider]` → `model` → the provide
 |---|---|
 | `chat(msg, temperature=0.7, max_tokens=None) -> str` | complete reply |
 | `chat_stream(msg, temperature=0.7, max_tokens=None)` | generator of text chunks |
-| `await achat(msg, ...)` | async wrapper (worker thread) |
+| `await achat(msg, ...)` / `async for … in achat_stream(msg, ...)` | async versions (never block the event loop) |
 | `set_system_message(text)` | set/replace the system prompt (first history entry) |
 | `get_history()` / `reset_conversation()` | history copy / clear all |
 | `verify_connection() -> bool` | live check (a tiny request; Ollama/llama.cpp only hit a health endpoint) |
 | `check_available()` *(classmethod)* | free probe → `ProviderStatus(provider, available, detail)` |
+| `max_retries` (2), `retry_backoff` (0.5 s) | transient-failure retry policy (settable per instance) |
 | `model`, `provider`, `conversation_history` | attributes |
 
 History rules: a turn is committed **only if the whole reply arrived**. If the backend fails, the reply is empty,
-or you stop iterating a stream early, the user message is rolled back. Instances are **not thread-safe** – use one
-per thread/worker (the class-level metadata is immutable).
+you stop iterating a stream early, or the task is cancelled, the user message is rolled back.
 
 ### Diagnostics
 
 ```python
 from llmrouter import probe_providers
 
-for s in probe_providers():  # all seven, probed concurrently
+for s in probe_providers():  # all eight, probed concurrently
     print(s.provider, s.available, s.detail)
 ```
+
+## Concurrency, async and robustness
+
+### Thread safety
+
+* **A chat instance may be shared between threads and tasks.** Turns on one chat are serialised by a per-instance lock:
+  other callers *wait*, the backend never sees two overlapping turns, and each turn sees all previous ones – history
+  can never interleave. `get_history()` never blocks.
+* **For throughput use one instance per worker.** Different instances run fully in parallel (nothing is shared:
+  clients, temporary directories and subprocesses are per call).
+* **No deadlocks.** The lock is not re-entrant: if the *same* thread starts or modifies a turn while one of its own
+  streams is still open, `ChatBusyError` is raised instead of hanging. Finish or `close()` the open stream first.
+* **Abandoned streams clean up.** Breaking out of a `for`, calling `.close()`, or dropping the generator rolls the turn
+  back and releases the lock.
+* Registry functions, provider metadata and the probes hold no mutable shared state (`probe_providers` runs them
+  concurrently); `LlamaCppServer.start()/stop()` are lock-protected.
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from llmrouter import create_chat
+
+shared = create_chat("ollama")  # one chat shared by all threads: turns are queued
+with ThreadPoolExecutor(8) as pool:
+    answers = list(pool.map(shared.chat, ["q1", "q2", "q3"]))
+
+# independent conversations in parallel: one chat per worker
+with ThreadPoolExecutor(8) as pool:
+    answers = list(pool.map(lambda q: create_chat("ollama").chat(q), ["q1", "q2", "q3"]))
+```
+
+### Async
+
+Every backend is implemented synchronously and exposed to asyncio through a dedicated daemon thread per call, so the event
+loop is never blocked and slow streams cannot starve its executor.
+
+```python
+import asyncio
+from llmrouter import acreate_chat
+
+
+async def main() -> None:
+    chat = await acreate_chat()  # auto-detection probes run off the loop
+    print(await chat.achat("hello"))
+    async for token in chat.achat_stream("tell me a story"):
+        print(token, end="", flush=True)
+
+    replies = await asyncio.gather(*(acreate_chat("ollama") for _ in range(4)))  # parallel chats
+
+
+asyncio.run(main())
+```
+
+* **Cancellation is clean.** Cancelling the task, `aclose()`-ing the generator, leaving an `async for` early, or
+  shutting the loop down stops the worker, closes the stream, rolls the turn back and releases the lock *before* the
+  cancellation completes – the next call on that chat is safe. A cancelled task that was still queued behind another
+  turn never sends its request.
+* Concurrent `achat` calls on the **same** chat are serialised (like threads); on different chats they run in parallel.
+* A blocked network read cannot be interrupted from outside: cancellation takes effect at the next chunk or at the
+  provider's timeout (all backends have one).
+
+### Retries and timeouts
+
+* A provider raises `TransientLLMError` for failures worth retrying (connection refused, HTTP 429/5xx, "server busy").
+  The turn is retried up to `chat.max_retries` times (default **2**) with exponential backoff
+  (`retry_backoff * 2**attempt` + jitter) **only if no output chunk was produced yet** – a retry can therefore never
+  duplicate text. After the last retry the `TransientLLMError` is raised. Set `chat.max_retries = 0` to disable.
+* Every backend has a timeout: Anthropic 10 min, Gemini 10 min, Ollama/llama.cpp 20 min per request (`timeout=`),
+  Antigravity/Codex 10 min per turn (`AGY_CLI_TIMEOUT`, `CODEX_TIMEOUT`); subprocesses are killed on timeout, on early
+  close and on error.
+
+### Input validation
+
+`InvalidRequestError` (a `ValueError` and an `LLMError`) is raised before any state is touched for: a non-string or blank
+message, a non-finite or non-numeric `temperature`, and a non-positive or non-integer `max_tokens`.
 
 ## Command line
 
@@ -362,7 +560,8 @@ Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage
 | `ANTHROPIC_MODEL` | anthropic | default model |
 | `GEMINI_API_KEY` (`GOOGLE_API_KEY`) | gemini | API key |
 | `GEMINI_MODEL` | gemini | default model |
-| `GEMINI_CLI_PATH`, `GEMINI_CLI_TIMEOUT`, `GEMINI_CLI_HOME`, `GEMINI_CLI_MODEL` | gemini-cli | executable, timeout (s), home dir, model |
+| `AGY_CLI_PATH`, `AGY_CLI_TIMEOUT`, `AGY_CLI_MODEL`, `AGY_CLI_MODE` | antigravity | `agy` executable, timeout (s), model slug, `--mode` |
+| `CODEX_CLI_PATH`, `CODEX_MODEL`, `CODEX_HOME`, `CODEX_TIMEOUT` | codex | `codex` executable, model, state dir, timeout (s) |
 | `OLLAMA_SERVER` (`OLLAMA_HOST`), `OLLAMA_MODEL` | ollama | server URL, default model |
 | `LLAMACPP_SERVER`, `LLAMACPP_MODEL`, `LLAMACPP_API_KEY`, `LLAMACPP_CLI_PATH` | llamacpp | server URL, model, bearer token, binary |
 
@@ -373,7 +572,7 @@ Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage
 ```python
 from llmrouter import create_chat, detect_provider
 
-chat = create_chat(detect_provider(["ollama", "llamacpp", "anthropic", "gemini"]))
+chat = create_chat(detect_provider(["ollama", "llamacpp", "codex", "anthropic", "gemini"]))
 ```
 
 **Choose the provider from your own CLI** – pass `None` when the user did not choose:
@@ -389,20 +588,20 @@ args = ap.parse_args()
 chat = create_chat(args.provider, args.model)  # provider None → auto-detect
 ```
 
-**Async application.**
+**A web endpoint (FastAPI-style) with streaming and disconnect handling:**
 
 ```python
-reply = await chat.achat("hello")
-```
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from llmrouter import create_chat
 
-**Batch / multi-core.** One chat per worker; results do not depend on worker count:
+app = FastAPI()
 
-```python
-from concurrent.futures import ThreadPoolExecutor
-from llmrouter import complete
 
-with ThreadPoolExecutor(8) as pool:
-    answers = list(pool.map(lambda p: complete(p, provider="ollama"), prompts))
+@app.get("/ask")
+async def ask(q: str):
+    chat = create_chat("ollama")  # per-request conversation
+    return StreamingResponse(chat.achat_stream(q), media_type="text/plain")  # a client disconnect cancels cleanly
 ```
 
 **Resilient batch** – log and continue instead of aborting:
@@ -439,13 +638,17 @@ class FakeChat(BaseChat):
         yield "canned reply"
 ```
 
-**Add your own provider.** Subclass `BaseChat`, implement `check_available()` and `_stream()`; use it directly
-(auto-detection only knows the seven built-ins).
+**Add your own provider.** Subclass `BaseChat`, implement `check_available()` and `_stream()` (re-entrant: no per-call
+state on `self`); locking, retries, validation, history and async come for free. Use it directly
+(auto-detection only knows the eight built-ins).
 
 ## Errors and resilience
 
 ```text
 LLMError                              base of everything raised by llmrouter
+├── TransientLLMError                 retryable (connection, 429/5xx, busy) – retried before the first chunk
+├── InvalidRequestError (+ValueError) bad argument
+├── ChatBusyError                     same thread re-entered its own open turn
 ├── ProviderUnavailableError          missing SDK / credential / binary / server
 │   └── NoProviderAvailableError      auto-detection found nothing (.statuses has every reason)
 └── UnknownProviderError (+ValueError) name matches no provider or alias
@@ -462,12 +665,15 @@ LLMError                              base of everything raised by llmrouter
 | `NoProviderAvailableError` | run `llmrouter providers`; each line says what is missing |
 | auto-detect picks a paid provider you did not want | set `LLMROUTER_PROVIDER=ollama` (or pass `provider=`) |
 | `claude-agent-login` says "not logged in" though `claude` works | an exported `ANTHROPIC_API_KEY` is *not* a login; run `claude auth login` |
-| Gemini CLI "found but not signed in" | run `gemini` once and complete the browser sign-in |
+| `agy: command not found` / not recognised | open a new terminal; add `%LOCALAPPDATA%\agy\bin` (Windows) or `~/.local/bin` to `PATH`, or set `AGY_CLI_PATH` |
+| antigravity: "not signed in (authentication required)" | run `agy` once and finish the browser sign-in |
+| `gemini-cli` deprecation warning | the legacy Gemini CLI lost Google sign-in for individuals; use `antigravity` (or `gemini` with an API key) |
+| codex: "not authenticated" / 401 `invalid_api_key` | run `codex`, choose **Sign in with ChatGPT** (an old API key stored by `codex login` is rejected by OpenAI) |
 | `ProviderUnavailableError … pip install 'llmrouter[…]'` | install the named extra |
 | Ollama "not reachable" | `ollama serve`; check `OLLAMA_SERVER` |
 | llama.cpp "still loading the model" | wait – `/health` returns 503 until the model is loaded |
+| `ChatBusyError` | you called the chat again from the same thread while a stream of it was still open; finish/close it first |
 | Anthropic `400 … temperature` | not applicable – llmrouter never sends it |
-| Windows: `gemini.cmd` not found | set `GEMINI_CLI_PATH` to the full path |
 
 ## Using llmrouter in another project
 
@@ -481,8 +687,8 @@ dependencies = [
 ```
 
 Pattern used by the reference consumer (Apex Music Machine): keep **one** thin module that turns your CLI
-`--provider/--model` options into `create_chat(provider or None, model or None, models={...})`, and never branch on
-provider names in application code.
+`--provider/--model` options into `create_chat(provider or None, model or None, default_models={...})`, and never branch
+on provider names in application code.
 
 ## Development
 
@@ -494,16 +700,22 @@ uv run pyrefly check
 uv run pytest                 # coverage gate: 90 %
 ```
 
-Layout: `base.py` (contract) · `registry.py` (names, order, probing, factory) · `providers/` (one module per
-backend) · `bridge.py` (async→sync) · `cli.py`. See [`AGENTS.md`](AGENTS.md) for contribution rules.
+Layout: `base.py` (contract, locking, retries, async) · `registry.py` (names, order, probing, factory) · `providers/`
+(one module per backend) · `bridge.py` (sync↔async) · `_process.py` (CLI runner) · `cli.py`. See
+[`AGENTS.md`](AGENTS.md) for contribution rules.
 
 ## Verification status
 
-The 203-test suite exercises every provider against fakes (no network, no credentials) and real child processes for
-the Gemini CLI backend. Live-verified on a development machine: provider probing and an end-to-end Ollama chat.
-The remaining live paths (Claude Agent SDK tiers, Anthropic API incl. refusal fallback, `google-genai`, a signed-in
-Gemini CLI, a running `llama-server`) are covered by tests against the documented SDK/CLI interfaces but need your
-own credentials to confirm – please open an issue if one misbehaves.
+The 360-test suite exercises every provider against fakes (no network, no credentials) and real child processes for the
+CLI runner and both CLI backends; the concurrency and async properties above (serialisation, parallelism, re-entry,
+cancellation, loop shutdown) each have a dedicated test, and a mutation check (disabling the turn lock) fails six of
+them. Live-verified on a development machine: provider probing, an end-to-end Ollama chat, and the Codex SDK and CLI
+transports up to authentication (the stored API key on that machine was rejected by OpenAI with 401, which surfaced as the
+documented error and left the history clean).
+**Not live-verified** (needs your own account): successful answers from the Claude Agent SDK tiers, the Anthropic API
+(incl. refusal fallback), `google-genai`, Codex with a valid login, a running `llama-server`, and **the Antigravity CLI** –
+`agy` was not installed on the development machine, so its `stream-json` handling is implemented from Google's
+documentation and tested with scripted child processes. Please open an issue if one misbehaves.
 
 ## License
 

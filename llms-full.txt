@@ -1,15 +1,16 @@
 # llmrouter - full reference for LLMs and agents
 
 <summary>
-llmrouter = one synchronous (plus async wrapper) chat API over 7 backends. Core dependency: httpx only.
-Every provider SDK is an optional extra imported lazily. All failures are LLMError subclasses.
+llmrouter = one chat API (sync, streaming and async) over 8 backends. Thread-safe: a chat can be shared, turns are
+serialised. Core dependency: httpx only; every provider SDK is an optional extra imported lazily.
+All failures are LLMError subclasses.
 Repository: https://github.com/fortalbrz/llmrouter   License: MIT   Python: >=3.10
 </summary>
 
 <install>
 pip install "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
-extras: claude-agent (claude-agent-sdk), anthropic (anthropic), gemini (google-genai), ollama (ollama), all
-no extra needed for: gemini-cli (external binary), llamacpp (httpx only)
+extras: claude-agent (claude-agent-sdk), anthropic (anthropic), gemini (google-genai), codex (openai-codex), ollama (ollama), all
+no extra needed for: antigravity (external `agy` binary), llamacpp (httpx only)
 </install>
 
 <selection_rules>
@@ -20,57 +21,85 @@ no extra needed for: gemini-cli (external binary), llamacpp (httpx only)
 3. Probes are free (no tokens) and never raise. Choice is logged at INFO by logger "llmrouter.registry".
 </selection_rules>
 
-<providers priority_order="1..7">
+<providers priority_order="1..8">
 1 claude-agent-token  | Claude Agent SDK | env CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) | extra claude-agent
 2 claude-agent-login  | Claude Agent SDK | stored login from `claude auth login` (probe: `claude auth status`) | extra claude-agent
 3 anthropic           | Anthropic Messages API | env ANTHROPIC_API_KEY (legacy CLAUDE_TOKEN) | extra anthropic
 4 gemini              | google-genai | env GEMINI_API_KEY (or GOOGLE_API_KEY) | extra gemini
-5 gemini-cli          | Gemini CLI via subprocess, Google-account OAuth (~/.gemini/oauth_creds.json) | no extra
-6 ollama              | Ollama server (default http://localhost:11434) | extra ollama
-7 llamacpp            | llama.cpp llama-server, OpenAI-compatible API (default http://localhost:8080), start with --jinja | no extra
+5 antigravity         | Antigravity CLI `agy` via subprocess (`agy -p PROMPT --output-format stream-json --disable-slash-commands`), Google-account OAuth, no extra.
+                        Install: Windows `irm https://antigravity.google/cli/install.ps1 | iex`; Linux/macOS/WSL
+                        `curl -fsSL https://antigravity.google/cli/install.sh | bash`; verify `agy --version`; sign in by running `agy`.
+                        Replaces the legacy Gemini CLI (Google ended sign-in with Google for individuals on 2026-06-18).
+6 codex               | OpenAI Codex: official Python SDK `openai_codex` (pip extra codex) or CLI `codex exec -`; ChatGPT Plus/Pro/Business
+                        plan via `npm install -g @openai/codex` then run `codex` and choose "Sign in with ChatGPT". backend=auto|sdk|cli
+7 ollama              | Ollama server (default http://localhost:11434) | extra ollama
+8 llamacpp            | llama.cpp llama-server, OpenAI-compatible API (default http://localhost:8080), start with --jinja | no extra
 Aliases: claude=anthropic, claude-oauth=claude-agent-token, claude-login/claude-agent=claude-agent-login,
-google/google-genai=gemini, gemini-oauth=gemini-cli, llama.cpp/llama-server=llamacpp.
+google/google-genai=gemini, agy/antigravity-cli=antigravity, gemini-cli=antigravity (DEPRECATED, logs a warning),
+openai-codex/codex-sdk/codex-cli/chatgpt=codex, llama.cpp/llama-server=llamacpp.
 </providers>
 
 <capabilities>
-temperature: honoured by gemini, ollama, llamacpp; ignored by claude-agent-*, gemini-cli; NEVER sent by anthropic
+temperature: honoured by gemini, ollama, llamacpp; ignored by claude-agent-*, antigravity, codex; NEVER sent by anthropic
              (current Claude models/API versions reject sampling parameters).
-max_tokens:  honoured by anthropic (default 16000), gemini, ollama, llamacpp; ignored by claude-agent-*, gemini-cli.
-system prompt: all providers (gemini-cli prepends it in a <system> tag).
-Agent SDK tiers run as plain chat: tools=[], max_turns=1, setting_sources=[]; conflicting API-key variables are blanked.
+max_tokens:  honoured by anthropic (default 16000), gemini, ollama, llamacpp; ignored by claude-agent-*, antigravity, codex.
+system prompt: all providers (antigravity/codex-cli prefix it in a <system> block; codex-sdk uses developer_instructions).
+Agent SDK tiers, antigravity and codex run as plain chat (no tools / read-only, empty temp working dir).
+Antigravity: prompt is one argv element (limit 30000 chars on Windows, 120000 elsewhere -> InvalidRequestError).
+Availability probe for antigravity is a heuristic (agy found + ~/.gemini/antigravity-cli exists + tail of its cli.log has no
+"not logged into Antigravity"); sign-in is verified on first use. Unauthenticated headless agy starts a browser OAuth flow and exits 1.
 </capabilities>
 
+<concurrency>
+- A chat instance is shareable between threads/tasks: turns are serialised by a per-instance lock; other callers wait;
+  history never interleaves; get_history() never blocks. One instance per worker for parallel throughput.
+- Lock is not re-entrant: the same thread starting/modifying a turn while its own stream is open -> ChatBusyError (no deadlock).
+- Abandoned/closed/garbage-collected streams roll back the user message and release the lock.
+- Async: achat / achat_stream run on a dedicated daemon thread per call; the event loop is never blocked. Cancelling the task,
+  aclose(), leaving async-for early or shutting the loop rolls the turn back and releases the lock before cancellation completes.
+  A cancelled task still queued on the lock never sends its request.
+- Retries: providers raise TransientLLMError (connection refused, HTTP 429/5xx, server busy); BaseChat retries up to
+  chat.max_retries (default 2) with backoff retry_backoff*2**n + jitter ONLY if no chunk was produced yet (never duplicates text).
+- Timeouts on every backend; subprocesses are killed on timeout / early close / error.
+- Validation (InvalidRequestError, also ValueError): message must be a non-empty str; temperature finite number or None;
+  max_tokens positive int or None.
+</concurrency>
+
 <python_api>
-from llmrouter import create_chat, complete, detect_provider, resolve_provider, probe_provider, probe_providers,
-                      normalize_provider, provider_names, describe, Provider, PROVIDER_ORDER, BaseChat,
-                      LLMError, ProviderUnavailableError, NoProviderAvailableError, UnknownProviderError,
-                      AnthropicChat, ClaudeAgentTokenChat, ClaudeAgentLoginChat, GeminiChat, GeminiCliChat,
+from llmrouter import create_chat, complete, acreate_chat, acomplete, detect_provider, adetect_provider, resolve_provider,
+                      probe_provider, probe_providers, aprobe_providers, normalize_provider, provider_names, describe,
+                      Provider, PROVIDER_ORDER, BaseChat,
+                      LLMError, TransientLLMError, InvalidRequestError, ChatBusyError, ProviderUnavailableError,
+                      NoProviderAvailableError, UnknownProviderError,
+                      AnthropicChat, ClaudeAgentTokenChat, ClaudeAgentLoginChat, GeminiChat, AntigravityChat, CodexChat,
                       OllamaChat, LlamaCppChat, LlamaCppServer
 
 create_chat(provider=None, model=None, *, models=None, default_models=None, **kwargs) -> BaseChat
     models: {provider: model}; beats `model`; use with auto-detection.
     default_models: {provider: model} app defaults, LOWEST precedence (below the provider's model env var).
     model precedence: models[p] > model > env var (OLLAMA_MODEL, CLAUDE_MODEL...) > default_models[p] > class default.
-    kwargs: provider options (base_url, timeout, fallbacks, chat_template_kwargs); bad kwargs -> LLMError.
+    kwargs: provider options (base_url, timeout, backend, mode, fallbacks, chat_template_kwargs); bad kwargs -> LLMError.
 complete(prompt, *, system=None, provider=None, model=None, temperature=0.7, max_tokens=None, **kwargs) -> str
+acreate_chat(...), acomplete(...), adetect_provider(order=None), aprobe_providers(providers=None): async equivalents
 detect_provider(order=None) -> Provider           # raises NoProviderAvailableError
 resolve_provider(provider=None) -> Provider       # explicit > LLMROUTER_PROVIDER > auto-detect
-probe_provider(p) -> ProviderStatus ; probe_providers(providers=None) -> list[ProviderStatus]   # all 7 concurrently
+probe_provider(p) -> ProviderStatus ; probe_providers(providers=None) -> list[ProviderStatus]   # all 8 concurrently
 describe() -> dict                                # same JSON as `llmrouter describe`
 
 BaseChat:
     chat(user_message, temperature=0.7, max_tokens=None) -> str
     chat_stream(user_message, temperature=0.7, max_tokens=None) -> Generator[str]
-    async achat(user_message, temperature=0.7, max_tokens=None) -> str
+    async achat(...) -> str ; async achat_stream(...) -> AsyncGenerator[str]
     set_system_message(text); get_history() -> list[dict]; reset_conversation()
     verify_connection() -> bool                   # live check; _verify_connection is a backward-compatible alias
     classmethod check_available() -> ProviderStatus(provider, available, detail)
-    attributes: model, provider, conversation_history
-History: a turn is committed only if the full reply arrived; on error, empty reply or early stream close the user
-message is rolled back. Instances are NOT thread-safe: one per thread/worker.
+    attributes: model, provider, conversation_history, max_retries (2), retry_backoff (0.5)
+History: a turn is committed only if the full reply arrived; on error, empty reply, early close or cancellation the user
+message is rolled back.
 
+CodexChat(model=None, *, backend="auto"|"sdk"|"cli", timeout=None) ; AntigravityChat(model=None, *, timeout=None, mode=None)
 LlamaCppServer(model_path=None, *, host="127.0.0.1", port=8080, jinja=True, extra_args=(), executable=None,
-               startup_timeout=120.0): context manager that runs `llama-server [--jinja]` and waits for /health.
+               startup_timeout=120.0): context manager that runs `llama-server [--jinja]` and waits for /health (thread-safe).
 </python_api>
 
 <cli>
@@ -81,15 +110,15 @@ exit codes: 0 ok, 1 runtime failure, 2 usage error.
 
 <environment>
 LLMROUTER_PROVIDER; CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CLI_PATH; CLAUDE_AGENT_MODEL; CLAUDE_MODEL; ANTHROPIC_API_KEY;
-CLAUDE_TOKEN; ANTHROPIC_MODEL; GEMINI_API_KEY; GOOGLE_API_KEY; GEMINI_MODEL; GEMINI_CLI_PATH; GEMINI_CLI_TIMEOUT;
-GEMINI_CLI_HOME; GEMINI_CLI_MODEL; OLLAMA_SERVER; OLLAMA_HOST; OLLAMA_MODEL; LLAMACPP_SERVER; LLAMACPP_MODEL;
-LLAMACPP_API_KEY; LLAMACPP_CLI_PATH
-Defaults: anthropic claude-opus-5-5; gemini gemini-3.5-flash; ollama qwen3:8b; claude-agent-* and gemini-cli: CLI default.
+CLAUDE_TOKEN; ANTHROPIC_MODEL; GEMINI_API_KEY; GOOGLE_API_KEY; GEMINI_MODEL; AGY_CLI_PATH; AGY_CLI_TIMEOUT; AGY_CLI_MODEL;
+AGY_CLI_MODE; CODEX_CLI_PATH; CODEX_MODEL; CODEX_HOME; CODEX_TIMEOUT; OLLAMA_SERVER; OLLAMA_HOST; OLLAMA_MODEL;
+LLAMACPP_SERVER; LLAMACPP_MODEL; LLAMACPP_API_KEY; LLAMACPP_CLI_PATH
+Defaults: anthropic claude-opus-5-5; gemini gemini-3.5-flash; ollama qwen3:8b; claude-agent-*, antigravity, codex: CLI/account default.
 </environment>
 
 <errors>
-LLMError > ProviderUnavailableError > NoProviderAvailableError ; LLMError + ValueError > UnknownProviderError.
-Backend exceptions are wrapped with __cause__. Empty replies raise LLMError.
+LLMError > TransientLLMError | InvalidRequestError(+ValueError) | ChatBusyError | ProviderUnavailableError > NoProviderAvailableError
+LLMError + ValueError > UnknownProviderError. Backend exceptions are wrapped with __cause__. Empty replies raise LLMError.
 </errors>
 
 <examples>
@@ -97,10 +126,12 @@ chat = create_chat()                                   # auto-detect
 chat = create_chat("ollama", "qwen3:8b")               # explicit
 chat = create_chat(models={"anthropic": "claude-sonnet-5-5", "ollama": "qwen3:8b"})
 print(chat.chat("hello")); [print(t, end="") for t in chat.chat_stream("hello")]
+reply = await chat.achat("hello"); async for t in chat.achat_stream("hello"): print(t, end="")
 </examples>
 
 <extend>
 New provider: subclass BaseChat; set provider/extra/default_model/model_env; implement classmethod check_available()
-and _stream(messages, temperature, max_tokens) (yield text; never touch conversation_history). Use it directly;
-auto-detection only knows the seven built-ins unless you add a ProviderSpec to llmrouter.registry.SPECS.
+and _stream(messages, temperature, max_tokens) (yield text; re-entrant, no per-call state on self, never touch
+conversation_history; raise TransientLLMError for retryable failures). Locking, retries, validation, history and async are inherited.
+Use it directly; auto-detection only knows the eight built-ins unless you add a ProviderSpec to llmrouter.registry.SPECS.
 </extend>

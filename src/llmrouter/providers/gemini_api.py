@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING, ClassVar
 
 from llmrouter._util import getenv_first, module_available, require_module
 from llmrouter.base import BaseChat, Message, Provider, ProviderStatus, split_system
-from llmrouter.errors import ProviderUnavailableError
+from llmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
 KEY_ENV = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
+_RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+_TIMEOUT_MS = 600_000
 
 
 class GeminiChat(BaseChat):
@@ -67,7 +69,7 @@ class GeminiChat(BaseChat):
         """
         require_module("google.genai", self.extra)
         from google import genai
-        from google.genai import types
+        from google.genai import errors as genai_errors, types
 
         system, turns = split_system(messages)
         contents = [
@@ -79,7 +81,11 @@ class GeminiChat(BaseChat):
             temperature=temperature,
             max_output_tokens=max_tokens,
         )
-        client = genai.Client(api_key=self.api_key)
-        for chunk in client.models.generate_content_stream(model=self.model, contents=contents, config=config):
-            if chunk.text:
-                yield chunk.text
+        client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(timeout=_TIMEOUT_MS))
+        try:
+            for chunk in client.models.generate_content_stream(model=self.model, contents=contents, config=config):
+                if chunk.text:
+                    yield chunk.text
+        except genai_errors.APIError as exc:
+            error_type = TransientLLMError if exc.code in _RETRYABLE_STATUS else LLMError
+            raise error_type(f"Gemini API error {exc.code}: {exc.message}") from exc

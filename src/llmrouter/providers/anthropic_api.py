@@ -25,6 +25,7 @@ _FALLBACK_MODELS = frozenset(
     {"claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"}
 )
 _FALLBACK_BETA = "server-side-fallback-2026-07-01"
+_TIMEOUT_S = 600.0
 
 
 class AnthropicChat(BaseChat):
@@ -100,7 +101,7 @@ class AnthropicChat(BaseChat):
         if system:
             params["system"] = system
 
-        client = anthropic.Anthropic(api_key=self.api_key)
+        client = anthropic.Anthropic(api_key=self.api_key, timeout=_TIMEOUT_S)
         if self.fallbacks and self.model in _FALLBACK_MODELS:
             manager = client.beta.messages.stream(betas=[_FALLBACK_BETA], fallbacks="default", **params)
         else:

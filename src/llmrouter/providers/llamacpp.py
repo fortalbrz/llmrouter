@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+import threading
 import time
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -26,7 +27,7 @@ import httpx
 
 from llmrouter._util import find_executable, getenv_first
 from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
-from llmrouter.errors import LLMError, ProviderUnavailableError
+from llmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_SERVER = "http://localhost:8080"
 _PROBE_TIMEOUT_S = 2.0
 _REQUEST_TIMEOUT_S = 1200.0
+_RETRYABLE_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
 
 
 def llamacpp_server_url() -> str:
@@ -143,8 +145,8 @@ class LlamaCppChat(BaseChat):
         Yields:
             Text chunks.
 
-        Raises:
-            LLMError: On an HTTP error status.
+        HTTP 429/5xx and connection failures raise ``TransientLLMError`` (retried before the first
+        chunk); other error statuses raise ``LLMError``.
         """
         payload: dict[str, Any] = {"model": self.model, "messages": messages, "stream": True}
         if temperature is not None:
@@ -155,21 +157,25 @@ class LlamaCppChat(BaseChat):
             payload["chat_template_kwargs"] = self.chat_template_kwargs
 
         url = f"{self.base_url}/v1/chat/completions"
-        with httpx.stream("POST", url, json=payload, headers=_auth_headers(), timeout=self.timeout) as response:
-            if response.status_code >= 400:
-                body = response.read().decode("utf-8", errors="replace").strip()[:500]
-                raise LLMError(f"llama-server HTTP {response.status_code}: {body}")
-            for line in response.iter_lines():
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    return
-                try:
-                    choices = json.loads(data).get("choices") or [{}]
-                except json.JSONDecodeError:
-                    continue
-                yield (choices[0].get("delta") or {}).get("content") or ""
+        try:
+            with httpx.stream("POST", url, json=payload, headers=_auth_headers(), timeout=self.timeout) as response:
+                if response.status_code >= 400:
+                    body = response.read().decode("utf-8", errors="replace").strip()[:500]
+                    error_type = TransientLLMError if response.status_code in _RETRYABLE_STATUS else LLMError
+                    raise error_type(f"llama-server HTTP {response.status_code}: {body}")
+                for line in response.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    try:
+                        choices = json.loads(data).get("choices") or [{}]
+                    except json.JSONDecodeError:
+                        continue
+                    yield (choices[0].get("delta") or {}).get("content") or ""
+        except httpx.TransportError as exc:
+            raise TransientLLMError(f"Cannot reach llama-server at {self.base_url}: {exc}") from exc
 
 
 class LlamaCppServer:
@@ -219,6 +225,7 @@ class LlamaCppServer:
         self.executable = executable
         self.startup_timeout = startup_timeout
         self._process: subprocess.Popen[bytes] | None = None
+        self._lock = threading.RLock()  # start/stop may be called from several threads
 
     @property
     def base_url(self) -> str:
@@ -252,7 +259,16 @@ class LlamaCppServer:
         """Start the process and block until ``/health`` is ready.
 
         Returns:
-            ``self``, for chaining.
+            ``self``, for chaining. Raises ``LLMError`` if the process exits early or is not ready in time.
+        """
+        with self._lock:
+            return self._start_locked()
+
+    def _start_locked(self) -> LlamaCppServer:
+        """Start the process (caller holds the lifecycle lock).
+
+        Returns:
+            ``self``.
 
         Raises:
             LLMError: If the process exits early or does not become ready in time.
@@ -276,7 +292,8 @@ class LlamaCppServer:
 
     def stop(self) -> None:
         """Terminate the process (no-op when it is not running)."""
-        process, self._process = self._process, None
+        with self._lock:
+            process, self._process = self._process, None
         if process is None or process.poll() is not None:
             return
         process.terminate()

@@ -18,6 +18,26 @@ class LLMError(RuntimeError):
     """A chat backend failed to produce a response."""
 
 
+class TransientLLMError(LLMError):
+    """A failure that is worth retrying (connection refused, HTTP 429/5xx, server busy).
+
+    Raised by providers; :class:`llmrouter.base.BaseChat` retries it with exponential backoff
+    **only if no output chunk was produced yet**, so a retry can never duplicate text.
+    """
+
+
+class InvalidRequestError(LLMError, ValueError):
+    """The caller passed an invalid argument (empty message, bad ``max_tokens``, ...)."""
+
+
+class ChatBusyError(LLMError):
+    """The same thread tried to start or modify a turn while one of its own turns is still open.
+
+    Other threads simply wait for the running turn; only same-thread re-entry (which would
+    deadlock) raises this error. Finish or close the open stream first.
+    """
+
+
 class ProviderUnavailableError(LLMError):
     """A provider cannot be used: missing SDK, missing credential, unreachable server."""
 

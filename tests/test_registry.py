@@ -12,10 +12,11 @@ from llmrouter.base import Provider, ProviderStatus
 from llmrouter.errors import LLMError, NoProviderAvailableError, UnknownProviderError
 from llmrouter.providers import (
     AnthropicChat,
+    AntigravityChat,
     ClaudeAgentLoginChat,
     ClaudeAgentTokenChat,
+    CodexChat,
     GeminiChat,
-    GeminiCliChat,
     LlamaCppChat,
     OllamaChat,
 )
@@ -26,7 +27,8 @@ ORDER = [
     "claude-agent-login",
     "anthropic",
     "gemini",
-    "gemini-cli",
+    "antigravity",
+    "codex",
     "ollama",
     "llamacpp",
 ]
@@ -58,11 +60,14 @@ class TestNames:
             ("claude-oauth", Provider.CLAUDE_AGENT_TOKEN),
             ("claude-agent", Provider.CLAUDE_AGENT_LOGIN),
             ("google-genai", Provider.GEMINI),
-            ("Gemini_CLI", Provider.GEMINI_CLI),
+            ("Antigravity_CLI", Provider.ANTIGRAVITY),
+            ("agy", Provider.ANTIGRAVITY),
+            ("openai-codex", Provider.CODEX),
+            ("Codex_SDK", Provider.CODEX),
             ("ollama", Provider.OLLAMA),
             ("llama.cpp", Provider.LLAMACPP),
             ("llama-server", Provider.LLAMACPP),
-            (" gemini cli ", Provider.GEMINI_CLI),
+            (" antigravity cli ", Provider.ANTIGRAVITY),
         ],
     )
     def test_normalize_aliases(self, raw, expected):
@@ -77,6 +82,20 @@ class TestNames:
         assert isinstance(info.value, ValueError)
         assert isinstance(info.value, LLMError)
 
+    def test_codex_sits_before_ollama_and_after_antigravity(self):
+        order = registry.provider_names()
+        assert order.index("antigravity") + 1 == order.index("codex")
+        assert order.index("codex") + 1 == order.index("ollama")
+
+    def test_legacy_gemini_cli_alias_maps_to_antigravity_with_a_warning(self, caplog):
+        with caplog.at_level("WARNING", logger="llmrouter.registry"):
+            assert registry.normalize_provider("gemini-cli") is Provider.ANTIGRAVITY
+            assert registry.normalize_provider("Gemini_CLI") is Provider.ANTIGRAVITY
+        assert "deprecated" in caplog.text
+        caplog.clear()
+        registry.normalize_provider("agy")
+        assert not caplog.text  # only the legacy spelling warns
+
     def test_every_provider_has_a_class(self):
         classes = {p: registry.get_chat_class(p) for p in registry.PROVIDER_ORDER}
         assert classes == {
@@ -84,7 +103,8 @@ class TestNames:
             Provider.CLAUDE_AGENT_LOGIN: ClaudeAgentLoginChat,
             Provider.ANTHROPIC: AnthropicChat,
             Provider.GEMINI: GeminiChat,
-            Provider.GEMINI_CLI: GeminiCliChat,
+            Provider.ANTIGRAVITY: AntigravityChat,
+            Provider.CODEX: CodexChat,
             Provider.OLLAMA: OllamaChat,
             Provider.LLAMACPP: LlamaCppChat,
         }
@@ -142,7 +162,7 @@ class TestDetection:
         _only_available(monkeypatch, set())
         with pytest.raises(NoProviderAvailableError) as info:
             registry.detect_provider()
-        assert len(info.value.statuses) == 7
+        assert len(info.value.statuses) == 8
         message = str(info.value)
         for name in ORDER:
             assert name in message
@@ -281,6 +301,7 @@ class TestDescribe:
         json.dumps(data)
         assert data["selection"]["order"] == ORDER
         assert [p["id"] for p in data["providers"]] == ORDER
-        assert [p["priority"] for p in data["providers"]] == list(range(1, 8))
+        assert [p["priority"] for p in data["providers"]] == list(range(1, 9))
         assert data["providers"][0]["install"] == "pip install 'llmrouter[claude-agent]'"
-        assert data["providers"][4]["install"] == "pip install llmrouter"  # gemini-cli needs no extra
+        assert data["providers"][4]["install"] == "pip install llmrouter"  # antigravity needs no extra
+        assert data["providers"][5]["install"] == "pip install 'llmrouter[codex]'"

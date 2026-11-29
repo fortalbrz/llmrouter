@@ -8,7 +8,8 @@
       "claude-agent-login",
       "anthropic",
       "gemini",
-      "gemini-cli",
+      "antigravity",
+      "codex",
       "ollama",
       "llamacpp"
     ]
@@ -89,24 +90,44 @@
     },
     {
       "priority": 5,
-      "id": "gemini-cli",
+      "id": "antigravity",
       "aliases": [
-        "gemini-oauth",
-        "google-cli",
-        "gemini-subprocess"
+        "agy",
+        "antigravity-cli",
+        "google-antigravity",
+        "gemini-cli"
       ],
-      "summary": "Gemini CLI driven through subprocess, signed in with a personal Google account (OAuth)",
-      "auth": "Gemini CLI OAuth login",
+      "summary": "Gemini models through the Antigravity CLI (agy) via subprocess, signed in with a Google account (OAuth)",
+      "auth": "Antigravity CLI sign-in (Google AI Pro/Ultra quota)",
       "env_vars": [
-        "GEMINI_CLI_PATH",
-        "GEMINI_CLI_TIMEOUT",
-        "GEMINI_CLI_HOME",
-        "GEMINI_CLI_MODEL"
+        "AGY_CLI_PATH",
+        "AGY_CLI_TIMEOUT",
+        "AGY_CLI_MODEL",
+        "AGY_CLI_MODE"
       ],
       "install": "pip install llmrouter"
     },
     {
       "priority": 6,
+      "id": "codex",
+      "aliases": [
+        "openai-codex",
+        "codex-cli",
+        "codex-sdk",
+        "chatgpt"
+      ],
+      "summary": "OpenAI Codex via the official Python SDK (openai_codex) or the Codex CLI, on a ChatGPT Plus/Pro/Business plan",
+      "auth": "Codex sign-in with ChatGPT (OAuth) or API key",
+      "env_vars": [
+        "CODEX_CLI_PATH",
+        "CODEX_MODEL",
+        "CODEX_HOME",
+        "CODEX_TIMEOUT"
+      ],
+      "install": "pip install 'llmrouter[codex]'"
+    },
+    {
+      "priority": 7,
       "id": "ollama",
       "aliases": [
         "ollama-server"
@@ -121,7 +142,7 @@
       "install": "pip install 'llmrouter[ollama]'"
     },
     {
-      "priority": 7,
+      "priority": 8,
       "id": "llamacpp",
       "aliases": [
         "llama.cpp",

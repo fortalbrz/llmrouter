@@ -9,8 +9,9 @@ import anthropic
 import httpx2 as httpx  # anthropic >= 1.0 is built on httpx2 (a dev-environment dependency)
 import pytest
 from google import genai
+from google.genai import errors as genai_errors
 
-from llmrouter.errors import LLMError, ProviderUnavailableError
+from llmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
 from llmrouter.providers import anthropic_api, gemini_api
 from llmrouter.providers.anthropic_api import AnthropicChat
 from llmrouter.providers.gemini_api import GeminiChat
@@ -42,9 +43,10 @@ class _FakeAnthropic:
 
 @pytest.fixture
 def fake_anthropic(monkeypatch):
-    holder = SimpleNamespace(client=None, kwargs={})
+    holder = SimpleNamespace(client=None, kwargs={}, client_kwargs=None)
 
-    def factory(api_key=None):
+    def factory(api_key=None, **client_kwargs):
+        holder.client_kwargs = client_kwargs
         holder.client = _FakeAnthropic(api_key, **holder.kwargs)
         return holder.client
 
@@ -89,6 +91,10 @@ class TestAnthropic:
             "messages": [{"role": "user", "content": "hi"}],
         }
         assert fake_anthropic.client.api_key == "sk-test"
+
+    def test_client_has_an_explicit_timeout(self, fake_anthropic):
+        AnthropicChat("claude-sonnet-4-6").chat("hi")
+        assert fake_anthropic.client_kwargs == {"timeout": 600.0}
 
     def test_default_max_tokens_and_no_system(self, fake_anthropic):
         AnthropicChat("claude-sonnet-4-6").chat("hi")
@@ -143,23 +149,28 @@ def _raise_unavailable(*_args):
 
 
 class _FakeGenai:
-    def __init__(self, api_key=None, chunks=("Bon", "jour")):
+    def __init__(self, api_key=None, chunks=("Bon", "jour"), error=None):
         self.api_key = api_key
         self.calls = []
         self._chunks = chunks
+        self._error = error
         self.models = SimpleNamespace(generate_content_stream=self._generate)
 
     def _generate(self, **kwargs):
         self.calls.append(kwargs)
+        if self._error:
+            raise self._error
         return iter(SimpleNamespace(text=c) for c in self._chunks)
 
 
 @pytest.fixture
 def fake_genai(monkeypatch):
-    holder = SimpleNamespace(client=None, chunks=("Bon", "jour"))
+    holder = SimpleNamespace(client=None, chunks=("Bon", "jour"), error=None, http_options=None, attempts=0)
 
-    def factory(api_key=None):
-        holder.client = _FakeGenai(api_key, holder.chunks)
+    def factory(api_key=None, http_options=None):
+        holder.http_options = http_options
+        holder.attempts += 1
+        holder.client = _FakeGenai(api_key, holder.chunks, holder.error)
         return holder.client
 
     monkeypatch.setattr(genai, "Client", factory)
@@ -220,6 +231,27 @@ class TestGemini:
         fake_genai.chunks = ("", None)
         with pytest.raises(LLMError, match="empty response"):
             GeminiChat("m").chat("hi")
+
+    def test_client_has_an_explicit_timeout(self, fake_genai):
+        GeminiChat("m").chat("hi")
+        assert fake_genai.http_options.timeout == 600_000  # milliseconds
+
+    @pytest.mark.parametrize("status", [429, 500, 503])
+    def test_busy_statuses_are_transient_and_retried(self, fake_genai, status):
+        fake_genai.error = genai_errors.APIError(status, {"error": {"message": "overloaded"}})
+        chat = GeminiChat("m")
+        with pytest.raises(TransientLLMError, match=f"Gemini API error {status}: overloaded"):
+            chat.chat("hi")
+        assert fake_genai.attempts == 3  # first attempt + max_retries (2): the client is rebuilt per attempt
+        assert chat.get_history() == []
+
+    @pytest.mark.parametrize("status", [400, 401, 403, 404])
+    def test_client_errors_are_not_retried(self, fake_genai, status):
+        fake_genai.error = genai_errors.APIError(status, {"error": {"message": "nope"}})
+        with pytest.raises(LLMError, match=f"Gemini API error {status}") as info:
+            GeminiChat("m").chat("hi")
+        assert not isinstance(info.value, TransientLLMError)
+        assert fake_genai.attempts == 1  # never retried
 
     def test_missing_sdk_is_reported(self, fake_genai, monkeypatch):
         monkeypatch.setattr(gemini_api, "require_module", _raise_unavailable)

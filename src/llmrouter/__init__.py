@@ -1,4 +1,4 @@
-"""llmrouter - one chat interface, seven LLM backends, automatic provider detection.
+"""llmrouter - one chat interface, eight LLM backends, automatic provider detection.
 
 Quick start::
 
@@ -10,26 +10,39 @@ Quick start::
 
 Priority order used by auto-detection (only when no provider is set):
 ``claude-agent-token`` > ``claude-agent-login`` > ``anthropic`` > ``gemini`` >
-``gemini-cli`` > ``ollama`` > ``llamacpp``.
+``antigravity`` > ``codex`` > ``ollama`` > ``llamacpp``.
 """
 
 from __future__ import annotations
 
 from llmrouter._version import __version__
 from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
-from llmrouter.errors import LLMError, NoProviderAvailableError, ProviderUnavailableError, UnknownProviderError
+from llmrouter.errors import (
+    ChatBusyError,
+    InvalidRequestError,
+    LLMError,
+    NoProviderAvailableError,
+    ProviderUnavailableError,
+    TransientLLMError,
+    UnknownProviderError,
+)
 from llmrouter.providers import (
     AnthropicChat,
+    AntigravityChat,
     ClaudeAgentLoginChat,
     ClaudeAgentTokenChat,
+    CodexChat,
     GeminiChat,
-    GeminiCliChat,
     LlamaCppChat,
     LlamaCppServer,
     OllamaChat,
 )
 from llmrouter.registry import (
     PROVIDER_ORDER,
+    acomplete,
+    acreate_chat,
+    adetect_provider,
+    aprobe_providers,
     complete,
     create_chat,
     describe,
@@ -45,11 +58,14 @@ from llmrouter.registry import (
 __all__ = [
     "PROVIDER_ORDER",
     "AnthropicChat",
+    "AntigravityChat",
     "BaseChat",
+    "ChatBusyError",
     "ClaudeAgentLoginChat",
     "ClaudeAgentTokenChat",
+    "CodexChat",
     "GeminiChat",
-    "GeminiCliChat",
+    "InvalidRequestError",
     "LLMError",
     "LlamaCppChat",
     "LlamaCppServer",
@@ -59,8 +75,13 @@ __all__ = [
     "Provider",
     "ProviderStatus",
     "ProviderUnavailableError",
+    "TransientLLMError",
     "UnknownProviderError",
     "__version__",
+    "acomplete",
+    "acreate_chat",
+    "adetect_provider",
+    "aprobe_providers",
     "complete",
     "create_chat",
     "describe",

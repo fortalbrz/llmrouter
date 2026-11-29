@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llmrouter"
-version = "0.2.1"
-description = "One chat interface, seven LLM backends: Claude Agent SDK, Anthropic API, Gemini API/CLI, Ollama and llama.cpp, with automatic provider detection."
+version = "0.3.0"
+description = "One chat interface, eight LLM backends: Claude Agent SDK, Anthropic API, Gemini API, Antigravity CLI, Codex, Ollama and llama.cpp, with automatic provider detection."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [{ name = "Jorge Albuquerque" }]
-keywords = ["llm", "router", "claude", "claude-agent-sdk", "anthropic", "gemini", "ollama", "llama.cpp", "chat"]
+keywords = ["llm", "router", "claude", "claude-agent-sdk", "anthropic", "gemini", "antigravity", "codex", "ollama", "llama.cpp", "chat"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -29,11 +29,13 @@ claude-agent = ["claude-agent-sdk>=0.1.0"]
 anthropic = ["anthropic>=0.40.0"]
 gemini = ["google-genai>=1.0.0"]
 ollama = ["ollama>=0.6.0"]
+codex = ["openai-codex>=0.144"]
 all = [
     "claude-agent-sdk>=0.1.0",
     "anthropic>=0.40.0",
     "google-genai>=1.0.0",
     "ollama>=0.6.0",
+    "openai-codex>=0.144",
 ]
 
 [dependency-groups]

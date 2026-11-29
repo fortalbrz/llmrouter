@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
+from llmrouter import base
 from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
 
 if TYPE_CHECKING:
@@ -25,10 +28,15 @@ _ENV_VARS = (
     "GEMINI_API_KEY",
     "GOOGLE_API_KEY",
     "GEMINI_MODEL",
-    "GEMINI_CLI_PATH",
-    "GEMINI_CLI_HOME",
-    "GEMINI_CLI_TIMEOUT",
-    "GEMINI_CLI_MODEL",
+    "AGY_CLI_PATH",
+    "AGY_CLI_TIMEOUT",
+    "AGY_CLI_MODEL",
+    "AGY_CLI_MODE",
+    "LOCALAPPDATA",
+    "CODEX_CLI_PATH",
+    "CODEX_MODEL",
+    "CODEX_HOME",
+    "CODEX_TIMEOUT",
     "OLLAMA_SERVER",
     "OLLAMA_HOST",
     "OLLAMA_MODEL",
@@ -48,29 +56,62 @@ def _clean_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setattr(base, "_sleep", lambda _s: None)  # retries must never really sleep in tests
 
 
 class FakeChat(BaseChat):
-    """Scriptable backend: ``script`` is the list of chunks (or an exception) to produce."""
+    """Scriptable backend.
+
+    ``script`` is the list of chunks to produce or an exception to raise. ``delay`` sleeps per chunk
+    (to make concurrency observable). ``fail_first`` raises that exception on the first N attempts.
+    Class-wide counters track how many streams were in flight at once.
+    """
 
     provider: ClassVar[Provider] = Provider.OLLAMA
     default_model: ClassVar[str] = "fake-default"
     model_env: ClassVar[tuple[str, ...]] = ("FAKE_MODEL",)
 
-    def __init__(self, model: str | None = None, script: list[str] | Exception | None = None) -> None:
+    def __init__(
+        self,
+        model: str | None = None,
+        script: list[str] | Exception | None = None,
+        *,
+        delay: float = 0.0,
+        fail_first: tuple[int, Exception] | None = None,
+    ) -> None:
         super().__init__(model)
         self.script: list[str] | Exception = ["hello", " world"] if script is None else script
+        self.delay = delay
+        self.fail_first = fail_first
+        self.attempts = 0
         self.calls: list[tuple[list[Message], float | None, int | None]] = []
+        self._counter_lock = threading.Lock()
+        self.inflight = 0
+        self.max_inflight = 0
 
     @classmethod
     def check_available(cls) -> ProviderStatus:
         return ProviderStatus(cls.provider, True, "fake")
 
     def _stream(self, messages: list[Message], temperature: float | None, max_tokens: int | None) -> Iterator[str]:
-        self.calls.append((messages, temperature, max_tokens))
-        if isinstance(self.script, Exception):
-            raise self.script
-        yield from self.script
+        with self._counter_lock:
+            self.calls.append((messages, temperature, max_tokens))
+            self.attempts += 1
+            attempt = self.attempts
+            self.inflight += 1
+            self.max_inflight = max(self.max_inflight, self.inflight)
+        try:
+            if self.fail_first and attempt <= self.fail_first[0]:
+                raise self.fail_first[1]
+            if isinstance(self.script, Exception):
+                raise self.script
+            for chunk in self.script:
+                if self.delay:
+                    time.sleep(self.delay)
+                yield chunk
+        finally:
+            with self._counter_lock:
+                self.inflight -= 1
 
 
 @pytest.fixture

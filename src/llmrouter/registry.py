@@ -1,15 +1,16 @@
 """Provider registry: names, priority order, probing, auto-detection and the factory.
 
 Auto-detection runs **only** when no provider is requested (argument or
-``LLMROUTER_PROVIDER``). It walks all seven providers in priority order and picks the
+``LLMROUTER_PROVIDER``). It walks all eight providers in priority order and picks the
 first one whose cheap probe succeeds::
 
     1 claude-agent-token   2 claude-agent-login   3 anthropic   4 gemini
-    5 gemini-cli           6 ollama               7 llamacpp
+    5 antigravity          6 codex                7 ollama      8 llamacpp
 """
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -100,13 +101,23 @@ SPECS: tuple[ProviderSpec, ...] = (
         "gemini",
     ),
     ProviderSpec(
-        Provider.GEMINI_CLI,
-        f"{_P}.gemini_cli",
-        "GeminiCliChat",
-        ("gemini-oauth", "google-cli", "gemini-subprocess"),
-        "Gemini CLI driven through subprocess, signed in with a personal Google account (OAuth)",
-        "Gemini CLI OAuth login",
-        ("GEMINI_CLI_PATH", "GEMINI_CLI_TIMEOUT", "GEMINI_CLI_HOME", "GEMINI_CLI_MODEL"),
+        Provider.ANTIGRAVITY,
+        f"{_P}.antigravity_cli",
+        "AntigravityChat",
+        ("agy", "antigravity-cli", "google-antigravity", "gemini-cli"),
+        "Gemini models through the Antigravity CLI (agy) via subprocess, signed in with a Google account (OAuth)",
+        "Antigravity CLI sign-in (Google AI Pro/Ultra quota)",
+        ("AGY_CLI_PATH", "AGY_CLI_TIMEOUT", "AGY_CLI_MODEL", "AGY_CLI_MODE"),
+    ),
+    ProviderSpec(
+        Provider.CODEX,
+        f"{_P}.codex",
+        "CodexChat",
+        ("openai-codex", "codex-cli", "codex-sdk", "chatgpt"),
+        "OpenAI Codex via the official Python SDK (openai_codex) or the Codex CLI, on a ChatGPT Plus/Pro/Business plan",
+        "Codex sign-in with ChatGPT (OAuth) or API key",
+        ("CODEX_CLI_PATH", "CODEX_MODEL", "CODEX_HOME", "CODEX_TIMEOUT"),
+        "codex",
     ),
     ProviderSpec(
         Provider.OLLAMA,
@@ -172,6 +183,11 @@ def normalize_provider(provider: str | Provider) -> Provider:
     """
     if isinstance(provider, Provider):
         return provider
+    if _canon(provider) == "gemini-cli":
+        logger.warning(
+            "provider 'gemini-cli' is deprecated: the legacy Gemini CLI no longer supports Google sign-in for "
+            "individual accounts; using 'antigravity' (agy)"
+        )
     try:
         return _LOOKUP[_canon(provider)]
     except KeyError:
@@ -337,6 +353,85 @@ def complete(
     if system:
         chat.set_system_message(system)
     return chat.chat(prompt, temperature=temperature, max_tokens=max_tokens)
+
+
+async def acreate_chat(
+    provider: str | Provider | None = None,
+    model: str | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+    **kwargs: Any,
+) -> BaseChat:
+    """Async :func:`create_chat`: auto-detection probes run off the event loop.
+
+    Args:
+        provider: Provider name/alias/enum (see :func:`create_chat`).
+        model: Model for the selected provider.
+        models: Per-provider models (highest precedence).
+        default_models: Application defaults (lowest precedence).
+        **kwargs: Provider-specific constructor options.
+
+    Returns:
+        A ready :class:`BaseChat`.
+    """
+    return await asyncio.to_thread(
+        lambda: create_chat(provider, model, models=models, default_models=default_models, **kwargs)
+    )
+
+
+async def aprobe_providers(providers: Iterable[str | Provider] | None = None) -> list[ProviderStatus]:
+    """Async :func:`probe_providers`.
+
+    Args:
+        providers: Subset to probe; ``None`` probes every provider.
+
+    Returns:
+        One status per provider.
+    """
+    return await asyncio.to_thread(probe_providers, providers)
+
+
+async def adetect_provider(order: Iterable[str | Provider] | None = None) -> Provider:
+    """Async :func:`detect_provider`.
+
+    Args:
+        order: Custom priority order.
+
+    Returns:
+        The first usable provider.
+    """
+    return await asyncio.to_thread(detect_provider, order)
+
+
+async def acomplete(
+    prompt: str,
+    *,
+    system: str | None = None,
+    provider: str | Provider | None = None,
+    model: str | None = None,
+    temperature: float | None = 0.7,
+    max_tokens: int | None = None,
+    **kwargs: Any,
+) -> str:
+    """Async :func:`complete`: one-shot completion that never blocks the event loop.
+
+    Args:
+        prompt: The user prompt.
+        system: Optional system prompt.
+        provider: Provider (see :func:`create_chat`).
+        model: Model for the selected provider.
+        temperature: Sampling temperature (ignored by backends without the knob).
+        max_tokens: Output cap; ``None`` uses the backend default.
+        **kwargs: Provider-specific constructor options.
+
+    Returns:
+        The reply text.
+    """
+    chat = await acreate_chat(provider, model, **kwargs)
+    if system:
+        chat.set_system_message(system)
+    return await chat.achat(prompt, temperature=temperature, max_tokens=max_tokens)
 
 
 def describe() -> dict[str, Any]:
