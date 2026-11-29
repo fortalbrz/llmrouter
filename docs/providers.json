@@ -1,0 +1,143 @@
+{
+  "name": "llmrouter",
+  "selection": {
+    "explicit": "create_chat(provider=...) or --provider; also LLMROUTER_PROVIDER",
+    "auto": "only when no provider is set: first available in priority order",
+    "order": [
+      "claude-agent-token",
+      "claude-agent-login",
+      "anthropic",
+      "gemini",
+      "gemini-cli",
+      "ollama",
+      "llamacpp"
+    ]
+  },
+  "providers": [
+    {
+      "priority": 1,
+      "id": "claude-agent-token",
+      "aliases": [
+        "claude-oauth",
+        "claude-oauth-token",
+        "claude-token",
+        "agent-token"
+      ],
+      "summary": "Claude Agent SDK, long-lived OAuth token (claude setup-token)",
+      "auth": "CLAUDE_CODE_OAUTH_TOKEN",
+      "env_vars": [
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_AGENT_MODEL",
+        "CLAUDE_MODEL"
+      ],
+      "install": "pip install 'llmrouter[claude-agent]'"
+    },
+    {
+      "priority": 2,
+      "id": "claude-agent-login",
+      "aliases": [
+        "claude-login",
+        "claude-cli",
+        "claude-code",
+        "claude-agent",
+        "agent-login"
+      ],
+      "summary": "Claude Agent SDK, interactive Claude CLI login (claude auth login)",
+      "auth": "stored Claude CLI login",
+      "env_vars": [
+        "CLAUDE_CLI_PATH",
+        "CLAUDE_AGENT_MODEL",
+        "CLAUDE_MODEL"
+      ],
+      "install": "pip install 'llmrouter[claude-agent]'"
+    },
+    {
+      "priority": 3,
+      "id": "anthropic",
+      "aliases": [
+        "claude",
+        "claude-api",
+        "anthropic-api"
+      ],
+      "summary": "Claude through the Anthropic Messages API",
+      "auth": "ANTHROPIC_API_KEY",
+      "env_vars": [
+        "ANTHROPIC_API_KEY",
+        "CLAUDE_TOKEN",
+        "CLAUDE_MODEL",
+        "ANTHROPIC_MODEL"
+      ],
+      "install": "pip install 'llmrouter[anthropic]'"
+    },
+    {
+      "priority": 4,
+      "id": "gemini",
+      "aliases": [
+        "google",
+        "google-genai",
+        "gemini-api",
+        "genai"
+      ],
+      "summary": "Gemini through the official google-genai SDK",
+      "auth": "GEMINI_API_KEY",
+      "env_vars": [
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GEMINI_MODEL"
+      ],
+      "install": "pip install 'llmrouter[gemini]'"
+    },
+    {
+      "priority": 5,
+      "id": "gemini-cli",
+      "aliases": [
+        "gemini-oauth",
+        "google-cli",
+        "gemini-subprocess"
+      ],
+      "summary": "Gemini CLI driven through subprocess, signed in with a personal Google account (OAuth)",
+      "auth": "Gemini CLI OAuth login",
+      "env_vars": [
+        "GEMINI_CLI_PATH",
+        "GEMINI_CLI_TIMEOUT",
+        "GEMINI_CLI_HOME",
+        "GEMINI_CLI_MODEL"
+      ],
+      "install": "pip install llmrouter"
+    },
+    {
+      "priority": 6,
+      "id": "ollama",
+      "aliases": [
+        "ollama-server"
+      ],
+      "summary": "Local models served by Ollama",
+      "auth": "none (local server)",
+      "env_vars": [
+        "OLLAMA_SERVER",
+        "OLLAMA_HOST",
+        "OLLAMA_MODEL"
+      ],
+      "install": "pip install 'llmrouter[ollama]'"
+    },
+    {
+      "priority": 7,
+      "id": "llamacpp",
+      "aliases": [
+        "llama.cpp",
+        "llama-cpp",
+        "llama-server",
+        "llamacpp-server"
+      ],
+      "summary": "Local models served by llama.cpp llama-server (--jinja)",
+      "auth": "none (optional LLAMACPP_API_KEY)",
+      "env_vars": [
+        "LLAMACPP_SERVER",
+        "LLAMACPP_MODEL",
+        "LLAMACPP_API_KEY",
+        "LLAMACPP_CLI_PATH"
+      ],
+      "install": "pip install llmrouter"
+    }
+  ]
+}

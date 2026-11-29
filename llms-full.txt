@@ -1,0 +1,104 @@
+# llmrouter - full reference for LLMs and agents
+
+<summary>
+llmrouter = one synchronous (plus async wrapper) chat API over 7 backends. Core dependency: httpx only.
+Every provider SDK is an optional extra imported lazily. All failures are LLMError subclasses.
+Repository: https://github.com/fortalbrz/llmrouter   License: MIT   Python: >=3.10
+</summary>
+
+<install>
+pip install "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
+extras: claude-agent (claude-agent-sdk), anthropic (anthropic), gemini (google-genai), ollama (ollama), all
+no extra needed for: gemini-cli (external binary), llamacpp (httpx only)
+</install>
+
+<selection_rules>
+1. provider given (argument, --provider, or env LLMROUTER_PROVIDER; argument wins) -> use it, NO probing.
+   Unknown name -> UnknownProviderError (never a silent fallback).
+2. provider None / "" / "auto" -> auto-detect: probe in priority order, first available wins, stop there.
+   Nothing available -> NoProviderAvailableError (message and .statuses list every reason).
+3. Probes are free (no tokens) and never raise. Choice is logged at INFO by logger "llmrouter.registry".
+</selection_rules>
+
+<providers priority_order="1..7">
+1 claude-agent-token  | Claude Agent SDK | env CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) | extra claude-agent
+2 claude-agent-login  | Claude Agent SDK | stored login from `claude auth login` (probe: `claude auth status`) | extra claude-agent
+3 anthropic           | Anthropic Messages API | env ANTHROPIC_API_KEY (legacy CLAUDE_TOKEN) | extra anthropic
+4 gemini              | google-genai | env GEMINI_API_KEY (or GOOGLE_API_KEY) | extra gemini
+5 gemini-cli          | Gemini CLI via subprocess, Google-account OAuth (~/.gemini/oauth_creds.json) | no extra
+6 ollama              | Ollama server (default http://localhost:11434) | extra ollama
+7 llamacpp            | llama.cpp llama-server, OpenAI-compatible API (default http://localhost:8080), start with --jinja | no extra
+Aliases: claude=anthropic, claude-oauth=claude-agent-token, claude-login/claude-agent=claude-agent-login,
+google/google-genai=gemini, gemini-oauth=gemini-cli, llama.cpp/llama-server=llamacpp.
+</providers>
+
+<capabilities>
+temperature: honoured by gemini, ollama, llamacpp; ignored by claude-agent-*, gemini-cli; NEVER sent by anthropic
+             (current Claude models/API versions reject sampling parameters).
+max_tokens:  honoured by anthropic (default 16000), gemini, ollama, llamacpp; ignored by claude-agent-*, gemini-cli.
+system prompt: all providers (gemini-cli prepends it in a <system> tag).
+Agent SDK tiers run as plain chat: tools=[], max_turns=1, setting_sources=[]; conflicting API-key variables are blanked.
+</capabilities>
+
+<python_api>
+from llmrouter import create_chat, complete, detect_provider, resolve_provider, probe_provider, probe_providers,
+                      normalize_provider, provider_names, describe, Provider, PROVIDER_ORDER, BaseChat,
+                      LLMError, ProviderUnavailableError, NoProviderAvailableError, UnknownProviderError,
+                      AnthropicChat, ClaudeAgentTokenChat, ClaudeAgentLoginChat, GeminiChat, GeminiCliChat,
+                      OllamaChat, LlamaCppChat, LlamaCppServer
+
+create_chat(provider=None, model=None, *, models=None, **kwargs) -> BaseChat
+    models: {provider: model}; beats `model`; use with auto-detection.
+    kwargs: provider options (base_url, timeout, fallbacks, chat_template_kwargs); bad kwargs -> LLMError.
+complete(prompt, *, system=None, provider=None, model=None, temperature=0.7, max_tokens=None, **kwargs) -> str
+detect_provider(order=None) -> Provider           # raises NoProviderAvailableError
+resolve_provider(provider=None) -> Provider       # explicit > LLMROUTER_PROVIDER > auto-detect
+probe_provider(p) -> ProviderStatus ; probe_providers(providers=None) -> list[ProviderStatus]   # all 7 concurrently
+describe() -> dict                                # same JSON as `llmrouter describe`
+
+BaseChat:
+    chat(user_message, temperature=0.7, max_tokens=None) -> str
+    chat_stream(user_message, temperature=0.7, max_tokens=None) -> Generator[str]
+    async achat(user_message, temperature=0.7, max_tokens=None) -> str
+    set_system_message(text); get_history() -> list[dict]; reset_conversation()
+    verify_connection() -> bool                   # live check; _verify_connection is a backward-compatible alias
+    classmethod check_available() -> ProviderStatus(provider, available, detail)
+    attributes: model, provider, conversation_history
+History: a turn is committed only if the full reply arrived; on error, empty reply or early stream close the user
+message is rolled back. Instances are NOT thread-safe: one per thread/worker.
+
+LlamaCppServer(model_path=None, *, host="127.0.0.1", port=8080, jinja=True, extra_args=(), executable=None,
+               startup_timeout=120.0): context manager that runs `llama-server [--jinja]` and waits for /health.
+</python_api>
+
+<cli>
+llmrouter providers [--json] | detect | describe | ask [PROMPT] [-p PROVIDER] [-m MODEL] [-s SYSTEM] [-t TEMP]
+          [--max-tokens N] [--no-stream] ; global: -v (debug logs). PROMPT is read from stdin when omitted.
+exit codes: 0 ok, 1 runtime failure, 2 usage error.
+</cli>
+
+<environment>
+LLMROUTER_PROVIDER; CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CLI_PATH; CLAUDE_AGENT_MODEL; CLAUDE_MODEL; ANTHROPIC_API_KEY;
+CLAUDE_TOKEN; ANTHROPIC_MODEL; GEMINI_API_KEY; GOOGLE_API_KEY; GEMINI_MODEL; GEMINI_CLI_PATH; GEMINI_CLI_TIMEOUT;
+GEMINI_CLI_HOME; GEMINI_CLI_MODEL; OLLAMA_SERVER; OLLAMA_HOST; OLLAMA_MODEL; LLAMACPP_SERVER; LLAMACPP_MODEL;
+LLAMACPP_API_KEY; LLAMACPP_CLI_PATH
+Defaults: anthropic claude-opus-5-5; gemini gemini-3.5-flash; ollama qwen3:8b; claude-agent-* and gemini-cli: CLI default.
+</environment>
+
+<errors>
+LLMError > ProviderUnavailableError > NoProviderAvailableError ; LLMError + ValueError > UnknownProviderError.
+Backend exceptions are wrapped with __cause__. Empty replies raise LLMError.
+</errors>
+
+<examples>
+chat = create_chat()                                   # auto-detect
+chat = create_chat("ollama", "qwen3:8b")               # explicit
+chat = create_chat(models={"anthropic": "claude-sonnet-5-5", "ollama": "qwen3:8b"})
+print(chat.chat("hello")); [print(t, end="") for t in chat.chat_stream("hello")]
+</examples>
+
+<extend>
+New provider: subclass BaseChat; set provider/extra/default_model/model_env; implement classmethod check_available()
+and _stream(messages, temperature, max_tokens) (yield text; never touch conversation_history). Use it directly;
+auto-detection only knows the seven built-ins unless you add a ProviderSpec to llmrouter.registry.SPECS.
+</extend>

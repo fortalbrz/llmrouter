@@ -1,0 +1,25 @@
+# llmrouter
+
+> Python library + CLI giving one chat interface (`create_chat()`, `chat()`, `chat_stream()`) over seven LLM backends: Claude Agent SDK (OAuth token / CLI login), Anthropic API, Gemini API, Gemini CLI, Ollama and llama.cpp. When no provider is set it auto-detects the first usable one in a fixed priority order; when a provider is set it never probes.
+
+Install: `pip install "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"` (Python >= 3.10; extras: claude-agent, anthropic, gemini, ollama, all).
+
+Provider priority (auto-detection only): claude-agent-token > claude-agent-login > anthropic > gemini > gemini-cli > ollama > llamacpp.
+
+## Docs
+
+- [README](README.md): install, provider guides, API, CLI, environment variables, recipes, troubleshooting
+- [Full machine-oriented reference](llms-full.txt): every public symbol, selection rules, env vars, error types in one file
+- [Provider catalogue (JSON)](docs/providers.json): ids, aliases, auth, env vars, install commands (same as `llmrouter describe`)
+- [Agent / contributor rules](AGENTS.md): layout, how to add a provider, quality gates
+
+## Code
+
+- [src/llmrouter/registry.py](src/llmrouter/registry.py): provider names, priority order, probing, auto-detection, `create_chat`
+- [src/llmrouter/base.py](src/llmrouter/base.py): `BaseChat` contract (history, streaming, rollback, async wrapper)
+- [src/llmrouter/providers/](src/llmrouter/providers/): one module per backend
+- [src/llmrouter/cli.py](src/llmrouter/cli.py): `llmrouter providers|detect|describe|ask`
+
+## Optional
+
+- [Tests](tests/): fakes for every backend; no network or credentials needed
