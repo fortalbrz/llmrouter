@@ -271,6 +271,7 @@ def create_chat(
     model: str | None = None,
     *,
     models: Mapping[str | Provider, str] | None = None,
+    default_models: Mapping[str | Provider, str] | None = None,
     **kwargs: Any,
 ) -> BaseChat:
     """Create a chat session on the requested (or auto-detected) provider.
@@ -281,6 +282,9 @@ def create_chat(
         model: Model for the selected provider (blank = provider default / env).
         models: Per-provider model names; useful with auto-detection because the
             winner is unknown in advance. Takes precedence over ``model``.
+        default_models: Application-level per-provider defaults. Lowest precedence: used only
+            when neither ``models``/``model`` nor the provider's model environment variable
+            (``OLLAMA_MODEL``, ``CLAUDE_MODEL``, ...) names a model; otherwise the class default applies.
         **kwargs: Provider-specific constructor options (``base_url``, ``timeout``, ...).
 
     Returns:
@@ -293,6 +297,9 @@ def create_chat(
     per_provider = {normalize_provider(k): v for k, v in (models or {}).items()}
     effective_model = per_provider.get(chosen) or model
     cls = get_chat_class(chosen)
+    if not (effective_model or "").strip() and not getenv_first(*cls.model_env):
+        fallback = {normalize_provider(k): v for k, v in (default_models or {}).items()}
+        effective_model = fallback.get(chosen)
     try:
         return cls(effective_model, **kwargs)
     except TypeError as exc:

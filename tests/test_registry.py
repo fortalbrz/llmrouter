@@ -229,6 +229,18 @@ class TestCreateChat:
         chat = registry.create_chat("ollama", "fallback-model", models={"gemini": "g"})
         assert chat.model == "fallback-model"
 
+    def test_default_models_apply_only_when_nothing_else_names_a_model(self, monkeypatch):
+        defaults = {"ollama": "app-default", Provider.ANTHROPIC: "claude-app"}
+        assert registry.create_chat("ollama", default_models=defaults).model == "app-default"
+        assert registry.create_chat("ollama", "explicit", default_models=defaults).model == "explicit"
+        assert registry.create_chat("ollama", models={"ollama": "mapped"}, default_models=defaults).model == "mapped"
+        monkeypatch.setenv("OLLAMA_MODEL", "from-env")
+        assert registry.create_chat("ollama", default_models=defaults).model == "from-env"  # env beats app default
+        assert registry.create_chat("ollama", "  ", default_models=defaults).model == "from-env"
+
+    def test_default_models_for_other_providers_are_ignored(self):
+        assert registry.create_chat("ollama", default_models={"gemini": "g"}).model == "qwen3:8b"
+
     def test_auto_detection_when_nothing_is_set(self, monkeypatch):
         _only_available(monkeypatch, {Provider.OLLAMA})
         assert isinstance(registry.create_chat(), OllamaChat)

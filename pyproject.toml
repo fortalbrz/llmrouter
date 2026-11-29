@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "llmrouter"
-version = "0.1.0"
+version = "0.2.0"
 description = "One chat interface, seven LLM backends: Claude Agent SDK, Anthropic API, Gemini API/CLI, Ollama and llama.cpp, with automatic provider detection."
 readme = "README.md"
 license = { file = "LICENSE" }

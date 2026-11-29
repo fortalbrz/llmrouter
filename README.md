@@ -290,6 +290,7 @@ from llmrouter import (
 | `provider` | name/alias/`Provider`. `None`, `""`, `"auto"` → `LLMROUTER_PROVIDER`, then auto-detection |
 | `model` | model for the selected provider (blank → env var → provider default) |
 | `models` | `{provider: model}` map – use it with auto-detection, where the winner is unknown in advance; wins over `model` |
+| `default_models` | `{provider: model}` application defaults; lowest precedence (below the provider's env var) |
 | `**kwargs` | provider options: `base_url`, `timeout`, `fallbacks`, `chat_template_kwargs`, … (bad options → `LLMError`) |
 
 ```python
@@ -301,6 +302,9 @@ chat = create_chat(
     }
 )  # whichever provider wins gets its own model
 ```
+
+Model precedence (highest first): `models[provider]` → `model` → the provider's environment variable
+(`OLLAMA_MODEL`, `CLAUDE_MODEL`, …) → `default_models[provider]` (your application's defaults) → the library default.
 
 ### `BaseChat`
 
@@ -495,7 +499,7 @@ backend) · `bridge.py` (async→sync) · `cli.py`. See [`AGENTS.md`](AGENTS.md)
 
 ## Verification status
 
-The 200-test suite exercises every provider against fakes (no network, no credentials) and real child processes for
+The 202-test suite exercises every provider against fakes (no network, no credentials) and real child processes for
 the Gemini CLI backend. Live-verified on a development machine: provider probing and an end-to-end Ollama chat.
 The remaining live paths (Claude Agent SDK tiers, Anthropic API incl. refusal fallback, `google-genai`, a signed-in
 Gemini CLI, a running `llama-server`) are covered by tests against the documented SDK/CLI interfaces but need your
