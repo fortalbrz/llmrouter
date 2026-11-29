@@ -1,8 +1,10 @@
 # llmrouter
 
-> Python library + CLI giving one thread-safe, async-capable chat interface (`create_chat()`, `chat()`, `chat_stream()`, `achat()`) over eight LLM backends: Claude Agent SDK (OAuth token / CLI login), Anthropic API, Gemini API, Antigravity CLI (`agy`), OpenAI Codex (official Python SDK or CLI), Ollama and llama.cpp. When no provider is set it auto-detects the first usable one in a fixed priority order; when a provider is set it never probes.
+> Python library + CLI giving one thread-safe, async-capable chat interface (`create_chat()`, `chat()`, `chat_stream()`, `achat()`) (plus text embeddings through Gemini, Ollama and llama.cpp) over eight LLM backends: Claude Agent SDK (OAuth token / CLI login), Anthropic API, Gemini API, Antigravity CLI (`agy`), OpenAI Codex (official Python SDK or CLI), Ollama and llama.cpp. When no provider is set it auto-detects the first usable one in a fixed priority order; when a provider is set it never probes.
 
 Install: `pip install "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"` (Python >= 3.10; extras: claude-agent, anthropic, gemini, codex, ollama, all).
+
+Embeddings: `create_embedder()` / `embed()`; capable providers (auto-detection order): gemini > ollama > llamacpp.
 
 Provider priority (auto-detection only): claude-agent-token > claude-agent-login > anthropic > gemini > antigravity > codex > ollama > llamacpp.
 

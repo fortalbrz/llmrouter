@@ -1,6 +1,6 @@
 # llmrouter
 
-**One chat interface, eight LLM backends, automatic provider detection – thread-safe and async.**
+**One chat interface, eight LLM backends – plus text embeddings – with automatic provider detection, thread-safe and async.**
 
 `llmrouter` gives Python programs a single, small API (`create_chat()` → `chat()` / `chat_stream()` / `achat()`) on top
 of Claude (Agent SDK or API), Gemini (API or Antigravity CLI), OpenAI Codex, Ollama and llama.cpp. If you do not choose a
@@ -22,7 +22,7 @@ print(chat.chat("Name three primary colours."))
 
 1. [Why](#why) · 2. [Install](#install) · 3. [Quick start](#quick-start) ·
 4. [How a provider is chosen](#how-a-provider-is-chosen) · 5. [Provider guides](#provider-guides) ·
-6. [Python API](#python-api) · 7. [Concurrency, async and robustness](#concurrency-async-and-robustness) ·
+6. [Python API](#python-api) · [Embeddings](#embeddings) · 7. [Concurrency, async and robustness](#concurrency-async-and-robustness) ·
 8. [Command line](#command-line) · 9. [Environment variables](#environment-variables) · 10. [Recipes](#recipes) ·
 11. [Errors and resilience](#errors-and-resilience) · 12. [Troubleshooting](#troubleshooting) ·
 13. [Using llmrouter in another project](#using-llmrouter-in-another-project) · 14. [Development](#development) ·
@@ -40,6 +40,8 @@ print(chat.chat("Name three primary colours."))
   interleaves); `achat_stream` never blocks the event loop and cancels cleanly.
 * **Robust.** Timeouts everywhere, bounded retries for transient failures (only before any output, so text is never
   duplicated), input validation, and rollback of failed or aborted turns.
+* **Chat *and* embeddings through the same selection rules.** Gemini, Ollama and llama.cpp can embed text; the rest of
+  the providers fail with a clear message instead of silently falling back.
 * **Tiny core.** The only hard dependency is `httpx`; every provider SDK is an optional extra, imported lazily.
 * **Never mistakes an error for an answer.** Every failure is an `LLMError`.
 * **LLM friendly.** `llms.txt`, `llms-full.txt`, `AGENTS.md`, JSON provider catalogue, exhaustive docstrings.
@@ -385,6 +387,9 @@ from llmrouter import (
     complete,  # factory + one-shot
     acreate_chat,
     acomplete,  # async versions
+    create_embedder,
+    embed,
+    BaseEmbedder,  # embeddings (aembed / acreate_embedder are async)
     detect_provider,
     resolve_provider,  # selection (adetect_provider is the async one)
     probe_provider,
@@ -454,6 +459,50 @@ from llmrouter import probe_providers
 
 for s in probe_providers():  # all eight, probed concurrently
     print(s.provider, s.available, s.detail)
+```
+
+## Embeddings
+
+Text embeddings (for semantic search, RAG, clustering) use the **same provider model** as chat – explicit provider, then an
+environment variable, then auto-detection – but only providers with an embeddings API take part:
+
+| Provider | Embeddings | Default embedding model | Env |
+|---|---|---|---|
+| `gemini` | yes (`google-genai`) | `gemini-embedding-001` | `GEMINI_EMBED_MODEL` |
+| `ollama` | yes | `nomic-embed-text` | `OLLAMA_EMBED_MODEL` |
+| `llamacpp` | yes (`/v1/embeddings`; start the server with `--embeddings`) | the loaded model | `LLAMACPP_EMBED_MODEL`, `LLAMACPP_EMBED_SERVER` |
+| `claude-agent-*`, `anthropic`, `antigravity`, `codex` | **no** (no embeddings API) | – | – |
+
+```python
+from llmrouter import create_embedder, embed
+
+embedder = create_embedder()  # auto-detect: gemini > ollama > llamacpp, first usable one
+embedder = create_embedder("ollama", "qwen3-embedding:4b")
+vectors = embedder.embed(["first text", "second text"])  # list[list[float]], one per text
+vector = embedder.embed_one("a single text")
+print(embedder.signature)  # "ollama:qwen3-embedding:4b"
+
+vectors = await embedder.aembed(texts)  # async, never blocks the event loop
+vectors = embed(["quick one-shot"], provider="gemini")
+```
+
+* **Selection.** `create_embedder(provider, model, models=, default_models=)` mirrors `create_chat`: an explicit provider (or
+  `LLMROUTER_EMBEDDING_PROVIDER`) is used without probing; otherwise the first *embedding-capable* provider whose probe
+  succeeds wins. The probe checks that the **model exists** (Ollama: `ollama pull <model>` hint). Model precedence is the same
+  as for chat (`models` > `model` > `*_EMBED_MODEL` env var > `default_models` > library default). Asking for the embeddings
+  of `anthropic`, `codex`, … raises `ProviderUnavailableError` listing the capable providers.
+* **Batching and validation.** Inputs are split into backend-sized requests (`batch_size`, Gemini max 100). Blank or
+  non-string texts raise `InvalidRequestError` before any request; the answer is checked (count, non-empty, finite,
+  consistent dimension) so a malformed reply never reaches your index.
+* **Retries and threads.** Connection failures and HTTP 429/5xx are retried (`embedder.max_retries`, default 2). An embedder
+  is stateless: **one instance can be shared by many threads/tasks and calls run in parallel**.
+* **Never mix embedding spaces.** Vectors from different providers/models have different dimensions and meaning (e.g.
+  Ollama `qwen3-embedding:4b` = 2560, Gemini `gemini-embedding-001` = 3072). Store `embedder.signature` next to persisted
+  vectors and re-index when it changes.
+
+```bash
+llmrouter providers --embeddings                  # probe the embedding backends
+llmrouter embed -p ollama -m qwen3-embedding:4b --summary "hello"   # {"signature": ..., "dimensions": 2560}
 ```
 
 ## Concurrency, async and robustness
@@ -533,10 +582,11 @@ message, a non-finite or non-numeric `temperature`, and a non-positive or non-in
 ## Command line
 
 ```text
-llmrouter providers [--json]          probe every provider
+llmrouter providers [--json] [--embeddings]   probe every provider (or the embedding backends)
 llmrouter detect                      print the auto-detected provider (exit 1 if none)
 llmrouter describe                    provider catalogue as JSON
 llmrouter ask [PROMPT] [-p PROVIDER] [-m MODEL] [-s SYSTEM] [-t TEMP] [--max-tokens N] [--no-stream]
+llmrouter embed [TEXT...] [-p PROVIDER] [-m MODEL] [--summary]   embeddings as JSON (texts or stdin lines)
 llmrouter -v ...                      debug logging on stderr (shows the selection)
 python -m llmrouter ...               same thing
 ```
@@ -553,6 +603,8 @@ Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage
 | Variable | Used by | Purpose |
 |---|---|---|
 | `LLMROUTER_PROVIDER` | selection | provider to use when none is passed (`auto` = detect) |
+| `LLMROUTER_EMBEDDING_PROVIDER` | embeddings | embedding provider to use when none is passed (`auto` = detect) |
+| `OLLAMA_EMBED_MODEL`, `GEMINI_EMBED_MODEL`, `LLAMACPP_EMBED_MODEL`, `LLAMACPP_EMBED_SERVER` | embeddings | embedding model per provider, and the llama-server used for embeddings |
 | `CLAUDE_CODE_OAUTH_TOKEN` | claude-agent-token | OAuth token from `claude setup-token` |
 | `CLAUDE_CLI_PATH` | claude-agent-* | path of the `claude` binary |
 | `CLAUDE_AGENT_MODEL`, `CLAUDE_MODEL` | claude-agent-*, anthropic | default model |
@@ -640,7 +692,7 @@ class FakeChat(BaseChat):
 
 **Add your own provider.** Subclass `BaseChat`, implement `check_available()` and `_stream()` (re-entrant: no per-call
 state on `self`); locking, retries, validation, history and async come for free. Use it directly
-(auto-detection only knows the eight built-ins).
+(auto-detection only knows the eight built-ins). Embedding backends subclass `BaseEmbedder` the same way.
 
 ## Errors and resilience
 
@@ -706,7 +758,7 @@ Layout: `base.py` (contract, locking, retries, async) · `registry.py` (names, o
 
 ## Verification status
 
-The 360-test suite exercises every provider against fakes (no network, no credentials) and real child processes for the
+The 480-test suite exercises every provider against fakes (no network, no credentials) and real child processes for the
 CLI runner and both CLI backends; the concurrency and async properties above (serialisation, parallelism, re-entry,
 cancellation, loop shutdown) each have a dedicated test, and a mutation check (disabling the turn lock) fails six of
 them. Live-verified on a development machine: provider probing, an end-to-end Ollama chat, and the Codex SDK and CLI

@@ -65,6 +65,25 @@ Availability probe for antigravity is a heuristic (agy found + ~/.gemini/antigra
   max_tokens positive int or None.
 </concurrency>
 
+<embeddings>
+Text embeddings share the provider model of chat but only providers with an embeddings API take part:
+gemini (google-genai; default gemini-embedding-001; GEMINI_EMBED_MODEL), ollama (default nomic-embed-text; OLLAMA_EMBED_MODEL),
+llamacpp (/v1/embeddings; server started with --embeddings; LLAMACPP_EMBED_MODEL, LLAMACPP_EMBED_SERVER).
+No embeddings API: claude-agent-*, anthropic, antigravity, codex -> ProviderUnavailableError listing the capable ones.
+Selection: explicit provider (create_embedder(provider=...) or env LLMROUTER_EMBEDDING_PROVIDER) -> used without probing;
+otherwise auto-detect over [gemini, ollama, llamacpp] in that order; the probe checks the MODEL exists (e.g. Ollama pulled).
+Model precedence: models[p] > model > *_EMBED_MODEL env > default_models[p] > class default.
+create_embedder(provider=None, model=None, *, models=None, default_models=None, **kwargs) -> BaseEmbedder
+embed(texts, *, provider=None, model=None, **kwargs) -> list[list[float]]   # one-shot
+detect_embedding_provider(order=None, *, models=None, default_models=None); resolve_embedding_provider(...); probe_embedder(...);
+probe_embedders(...); embedding_provider_names(); get_embedder_class(p); acreate_embedder(...); aprobe_embedders(...)
+BaseEmbedder: embed(texts) -> list[Vector]; embed_one(text); await aembed(texts); verify_connection(); signature ("provider:model");
+  attributes model, batch_size, max_retries (2), retry_backoff (0.5). Blank/non-string texts -> InvalidRequestError before any request.
+  Answers are validated (count, non-empty, finite, same dimension). Stateless: one instance is shareable across threads/tasks, calls run in parallel.
+Vectors of different provider/model are NOT comparable: persist `signature` with stored vectors and re-index when it changes.
+CLI: llmrouter embed [TEXT...] [-p P] [-m M] [--summary]; llmrouter providers --embeddings.
+</embeddings>
+
 <python_api>
 from llmrouter import create_chat, complete, acreate_chat, acomplete, detect_provider, adetect_provider, resolve_provider,
                       probe_provider, probe_providers, aprobe_providers, normalize_provider, provider_names, describe,

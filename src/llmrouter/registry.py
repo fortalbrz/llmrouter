@@ -19,7 +19,8 @@ from typing import TYPE_CHECKING, Any, Union
 
 from llmrouter._util import getenv_first
 from llmrouter.base import BaseChat, Provider, ProviderStatus
-from llmrouter.errors import LLMError, NoProviderAvailableError, UnknownProviderError
+from llmrouter.embeddings import BaseEmbedder, Vector
+from llmrouter.errors import LLMError, NoProviderAvailableError, ProviderUnavailableError, UnknownProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -30,6 +31,7 @@ ModelMap = Union["Mapping[str, str]", "Mapping[Provider, str]"]
 """Per-provider model names keyed by provider name/alias (``str``) or :class:`Provider`."""
 
 PROVIDER_ENV = "LLMROUTER_PROVIDER"
+EMBEDDING_PROVIDER_ENV = "LLMROUTER_EMBEDDING_PROVIDER"
 AUTO = "auto"
 
 
@@ -46,6 +48,7 @@ class ProviderSpec:
         auth: How the backend authenticates.
         env_vars: Environment variables the backend reads.
         extra: pip extra that installs its SDK ("" when none is needed).
+        embedder: Embedder class name in :mod:`llmrouter.providers.embedders` ("" = no embeddings API).
     """
 
     provider: Provider
@@ -56,6 +59,7 @@ class ProviderSpec:
     auth: str
     env_vars: tuple[str, ...]
     extra: str = ""
+    embedder: str = ""
 
 
 _P = "llmrouter.providers"
@@ -97,8 +101,9 @@ SPECS: tuple[ProviderSpec, ...] = (
         ("google", "google-genai", "gemini-api", "genai"),
         "Gemini through the official google-genai SDK",
         "GEMINI_API_KEY",
-        ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL"),
+        ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_MODEL", "GEMINI_EMBED_MODEL"),
         "gemini",
+        embedder="GeminiEmbedder",
     ),
     ProviderSpec(
         Provider.ANTIGRAVITY,
@@ -126,8 +131,9 @@ SPECS: tuple[ProviderSpec, ...] = (
         ("ollama-server",),
         "Local models served by Ollama",
         "none (local server)",
-        ("OLLAMA_SERVER", "OLLAMA_HOST", "OLLAMA_MODEL"),
+        ("OLLAMA_SERVER", "OLLAMA_HOST", "OLLAMA_MODEL", "OLLAMA_EMBED_MODEL"),
         "ollama",
+        embedder="OllamaEmbedder",
     ),
     ProviderSpec(
         Provider.LLAMACPP,
@@ -136,11 +142,21 @@ SPECS: tuple[ProviderSpec, ...] = (
         ("llama.cpp", "llama-cpp", "llama-server", "llamacpp-server"),
         "Local models served by llama.cpp llama-server (--jinja)",
         "none (optional LLAMACPP_API_KEY)",
-        ("LLAMACPP_SERVER", "LLAMACPP_MODEL", "LLAMACPP_API_KEY", "LLAMACPP_CLI_PATH"),
+        (
+            "LLAMACPP_SERVER",
+            "LLAMACPP_MODEL",
+            "LLAMACPP_API_KEY",
+            "LLAMACPP_CLI_PATH",
+            "LLAMACPP_EMBED_SERVER",
+            "LLAMACPP_EMBED_MODEL",
+        ),
+        embedder="LlamaCppEmbedder",
     ),
 )
 PROVIDER_ORDER: tuple[Provider, ...] = tuple(spec.provider for spec in SPECS)
 _BY_PROVIDER: dict[Provider, ProviderSpec] = {spec.provider: spec for spec in SPECS}
+EMBEDDING_PROVIDER_ORDER: tuple[Provider, ...] = tuple(spec.provider for spec in SPECS if spec.embedder)
+"""Providers that can embed text, in the same relative priority as the chat providers."""
 
 
 def _canon(name: str) -> str:
@@ -355,6 +371,267 @@ def complete(
     return chat.chat(prompt, temperature=temperature, max_tokens=max_tokens)
 
 
+def embedding_provider_names() -> list[str]:
+    """List the identifiers of the providers that can embed text, in priority order.
+
+    Returns:
+        Identifiers such as ``["gemini", "ollama", "llamacpp"]``.
+    """
+    return [p.value for p in EMBEDDING_PROVIDER_ORDER]
+
+
+def get_embedder_class(provider: str | Provider) -> type[BaseEmbedder]:
+    """Import and return the embedder class of a provider.
+
+    Args:
+        provider: Provider name, alias or enum member.
+
+    Returns:
+        The :class:`BaseEmbedder` subclass.
+
+    Raises:
+        ProviderUnavailableError: If the provider has no embeddings API.
+    """
+    canonical = normalize_provider(provider)
+    spec = _BY_PROVIDER[canonical]
+    if not spec.embedder:
+        raise ProviderUnavailableError(
+            f"Provider '{canonical.value}' has no embeddings API. "
+            f"Providers that can embed text: {', '.join(embedding_provider_names())}"
+        )
+    module = importlib.import_module(f"{_P}.embedders")
+    return getattr(module, spec.embedder)
+
+
+def _embedding_model(
+    cls: type[BaseEmbedder],
+    provider: Provider,
+    model: str | None,
+    models: ModelMap | None,
+    default_models: ModelMap | None,
+) -> str | None:
+    """Apply the model precedence (explicit ``models`` > ``model`` > env var > ``default_models`` > class default).
+
+    Args:
+        cls: The embedder class (provides the env var names).
+        provider: The chosen provider.
+        model: Explicit single model.
+        models: Per-provider explicit models.
+        default_models: Per-provider application defaults.
+
+    Returns:
+        The model to request, or ``None`` to let the class resolve env/default.
+    """
+    per_provider = {normalize_provider(k): v for k, v in (models or {}).items()}
+    chosen = per_provider.get(provider) or model
+    if (chosen or "").strip() or getenv_first(*cls.model_env):
+        return chosen
+    fallback = {normalize_provider(k): v for k, v in (default_models or {}).items()}
+    return fallback.get(provider)
+
+
+def probe_embedder(
+    provider: str | Provider,
+    model: str | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+) -> ProviderStatus:
+    """Probe one provider's embeddings; never raises.
+
+    Args:
+        provider: Provider name, alias or enum member.
+        model: Embedding model that will be used (so the probe can check it exists).
+        models: Per-provider explicit models.
+        default_models: Per-provider application defaults.
+
+    Returns:
+        The probe result (``available=False`` with the reason on any failure, including "no embeddings API").
+    """
+    canonical = normalize_provider(provider)
+    try:
+        cls = get_embedder_class(canonical)
+        return cls.check_available(_embedding_model(cls, canonical, model, models, default_models))
+    except ProviderUnavailableError as exc:
+        return ProviderStatus(canonical, False, str(exc))
+    except Exception as exc:
+        logger.debug("embedding probe of %s crashed", canonical.value, exc_info=True)
+        return ProviderStatus(canonical, False, f"probe failed: {type(exc).__name__}: {exc}")
+
+
+def probe_embedders(
+    providers: Iterable[str | Provider] | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+) -> list[ProviderStatus]:
+    """Probe the embedding backends concurrently (all embedding-capable providers by default).
+
+    Args:
+        providers: Subset to probe; ``None`` probes every provider that can embed text.
+        models: Per-provider explicit models.
+        default_models: Per-provider application defaults.
+
+    Returns:
+        One status per provider, in the order given (priority order by default).
+    """
+    order = [normalize_provider(p) for p in (providers or EMBEDDING_PROVIDER_ORDER)]
+    with ThreadPoolExecutor(max_workers=len(order) or 1, thread_name_prefix="llmrouter-embed-probe") as pool:
+        return list(pool.map(lambda p: probe_embedder(p, models=models, default_models=default_models), order))
+
+
+def detect_embedding_provider(
+    order: Iterable[str | Provider] | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+) -> Provider:
+    """Auto-detect the first usable embedding provider.
+
+    Args:
+        order: Custom priority order; ``None`` uses :data:`EMBEDDING_PROVIDER_ORDER`.
+        models: Per-provider explicit models (the probe checks that the model exists).
+        default_models: Per-provider application defaults.
+
+    Returns:
+        The first provider whose embedding probe succeeds.
+
+    Raises:
+        NoProviderAvailableError: If none is usable (the message lists every reason).
+    """
+    candidates = [normalize_provider(p) for p in (order or EMBEDDING_PROVIDER_ORDER)]
+    statuses: list[ProviderStatus] = []
+    for candidate in candidates:
+        status = probe_embedder(candidate, models=models, default_models=default_models)
+        statuses.append(status)
+        if status.available:
+            logger.info("llmrouter auto-detected embedding provider %s (%s)", candidate.value, status.detail)
+            return candidate
+        logger.debug("llmrouter skipped embeddings of %s: %s", candidate.value, status.detail)
+    raise NoProviderAvailableError(statuses)
+
+
+def resolve_embedding_provider(
+    provider: str | Provider | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+) -> Provider:
+    """Resolve the embedding provider: explicit > ``LLMROUTER_EMBEDDING_PROVIDER`` > auto-detection.
+
+    Args:
+        provider: Requested provider; ``None``/blank/``"auto"`` means "not set".
+        models: Per-provider explicit models (used only by auto-detection probes).
+        default_models: Per-provider application defaults (used only by auto-detection probes).
+
+    Returns:
+        The provider to instantiate.
+    """
+    requested: str | Provider | None = provider
+    if isinstance(requested, str) and (not requested.strip() or _canon(requested) == AUTO):
+        requested = None
+    if requested is None:
+        env_value = getenv_first(EMBEDDING_PROVIDER_ENV)
+        if env_value and _canon(env_value) != AUTO:
+            requested = env_value
+    if requested is not None:
+        return normalize_provider(requested)
+    return detect_embedding_provider(models=models, default_models=default_models)
+
+
+def create_embedder(
+    provider: str | Provider | None = None,
+    model: str | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+    **kwargs: Any,
+) -> BaseEmbedder:
+    """Create a text embedder on the requested (or auto-detected) provider.
+
+    Same selection rules as :func:`create_chat`: an explicit provider (argument or
+    ``LLMROUTER_EMBEDDING_PROVIDER``) is used without probing; auto-detection runs only when none
+    is set and considers only providers that can embed (``gemini``, ``ollama``, ``llamacpp``).
+
+    Args:
+        provider: Provider name/alias/enum; ``None``, blank or ``"auto"`` means "not set".
+        model: Embedding model for the selected provider.
+        models: Per-provider models; beat ``model``.
+        default_models: Application defaults; lowest precedence (below the model env var).
+        **kwargs: Provider-specific options (``base_url``, ``batch_size``, ``task_type``, ...).
+
+    Returns:
+        A ready :class:`BaseEmbedder`.
+
+    Raises:
+        LLMError: For an unknown/unusable provider, nothing detected, or invalid options.
+    """
+    chosen = resolve_embedding_provider(provider, models=models, default_models=default_models)
+    cls = get_embedder_class(chosen)
+    try:
+        return cls(_embedding_model(cls, chosen, model, models, default_models), **kwargs)
+    except TypeError as exc:
+        raise LLMError(f"Invalid options for the {chosen.value} embedder: {exc}") from exc
+
+
+def embed(
+    texts: list[str],
+    *,
+    provider: str | Provider | None = None,
+    model: str | None = None,
+    **kwargs: Any,
+) -> list[Vector]:
+    """One-shot embedding: create an embedder, embed ``texts``, return the vectors.
+
+    Args:
+        texts: Non-blank texts.
+        provider: Provider (see :func:`create_embedder`).
+        model: Embedding model for the selected provider.
+        **kwargs: Provider-specific constructor options.
+
+    Returns:
+        One vector per text.
+    """
+    return create_embedder(provider, model, **kwargs).embed(texts)
+
+
+async def acreate_embedder(
+    provider: str | Provider | None = None,
+    model: str | None = None,
+    *,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
+    **kwargs: Any,
+) -> BaseEmbedder:
+    """Async :func:`create_embedder`: auto-detection probes run off the event loop.
+
+    Args:
+        provider: Provider name/alias/enum.
+        model: Embedding model.
+        models: Per-provider models.
+        default_models: Application defaults.
+        **kwargs: Provider-specific constructor options.
+
+    Returns:
+        A ready :class:`BaseEmbedder`.
+    """
+    return await asyncio.to_thread(
+        lambda: create_embedder(provider, model, models=models, default_models=default_models, **kwargs)
+    )
+
+
+async def aprobe_embedders(providers: Iterable[str | Provider] | None = None) -> list[ProviderStatus]:
+    """Async :func:`probe_embedders`.
+
+    Args:
+        providers: Subset to probe.
+
+    Returns:
+        One status per provider.
+    """
+    return await asyncio.to_thread(probe_embedders, providers)
+
+
 async def acreate_chat(
     provider: str | Provider | None = None,
     model: str | None = None,
@@ -446,6 +723,8 @@ def describe() -> dict[str, Any]:
             "explicit": "create_chat(provider=...) or --provider; also LLMROUTER_PROVIDER",
             "auto": "only when no provider is set: first available in priority order",
             "order": provider_names(),
+            "embedding_explicit": "create_embedder(provider=...) or LLMROUTER_EMBEDDING_PROVIDER",
+            "embedding_order": embedding_provider_names(),
         },
         "providers": [
             {
@@ -455,6 +734,7 @@ def describe() -> dict[str, Any]:
                 "summary": spec.summary,
                 "auth": spec.auth,
                 "env_vars": list(spec.env_vars),
+                "embeddings": bool(spec.embedder),
                 "install": f"pip install 'llmrouter[{spec.extra}]'" if spec.extra else "pip install llmrouter",
             }
             for index, spec in enumerate(SPECS, start=1)

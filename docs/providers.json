@@ -12,6 +12,12 @@
       "codex",
       "ollama",
       "llamacpp"
+    ],
+    "embedding_explicit": "create_embedder(provider=...) or LLMROUTER_EMBEDDING_PROVIDER",
+    "embedding_order": [
+      "gemini",
+      "ollama",
+      "llamacpp"
     ]
   },
   "providers": [
@@ -31,6 +37,7 @@
         "CLAUDE_AGENT_MODEL",
         "CLAUDE_MODEL"
       ],
+      "embeddings": false,
       "install": "pip install 'llmrouter[claude-agent]'"
     },
     {
@@ -50,6 +57,7 @@
         "CLAUDE_AGENT_MODEL",
         "CLAUDE_MODEL"
       ],
+      "embeddings": false,
       "install": "pip install 'llmrouter[claude-agent]'"
     },
     {
@@ -68,6 +76,7 @@
         "CLAUDE_MODEL",
         "ANTHROPIC_MODEL"
       ],
+      "embeddings": false,
       "install": "pip install 'llmrouter[anthropic]'"
     },
     {
@@ -84,8 +93,10 @@
       "env_vars": [
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
-        "GEMINI_MODEL"
+        "GEMINI_MODEL",
+        "GEMINI_EMBED_MODEL"
       ],
+      "embeddings": true,
       "install": "pip install 'llmrouter[gemini]'"
     },
     {
@@ -105,6 +116,7 @@
         "AGY_CLI_MODEL",
         "AGY_CLI_MODE"
       ],
+      "embeddings": false,
       "install": "pip install llmrouter"
     },
     {
@@ -124,6 +136,7 @@
         "CODEX_HOME",
         "CODEX_TIMEOUT"
       ],
+      "embeddings": false,
       "install": "pip install 'llmrouter[codex]'"
     },
     {
@@ -137,8 +150,10 @@
       "env_vars": [
         "OLLAMA_SERVER",
         "OLLAMA_HOST",
-        "OLLAMA_MODEL"
+        "OLLAMA_MODEL",
+        "OLLAMA_EMBED_MODEL"
       ],
+      "embeddings": true,
       "install": "pip install 'llmrouter[ollama]'"
     },
     {
@@ -156,8 +171,11 @@
         "LLAMACPP_SERVER",
         "LLAMACPP_MODEL",
         "LLAMACPP_API_KEY",
-        "LLAMACPP_CLI_PATH"
+        "LLAMACPP_CLI_PATH",
+        "LLAMACPP_EMBED_SERVER",
+        "LLAMACPP_EMBED_MODEL"
       ],
+      "embeddings": true,
       "install": "pip install llmrouter"
     }
   ]

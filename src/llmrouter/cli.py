@@ -1,4 +1,4 @@
-"""Command-line interface: ``llmrouter providers | detect | describe | ask``.
+"""Command-line interface: ``llmrouter providers | detect | describe | ask | embed``.
 
 Exit codes: 0 success, 1 runtime failure (no provider, LLM error), 2 usage error.
 """
@@ -12,7 +12,16 @@ import sys
 from typing import TYPE_CHECKING
 
 from llmrouter.errors import LLMError
-from llmrouter.registry import create_chat, describe, detect_provider, probe_providers, provider_names
+from llmrouter.registry import (
+    create_chat,
+    create_embedder,
+    describe,
+    detect_provider,
+    embedding_provider_names,
+    probe_embedders,
+    probe_providers,
+    provider_names,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -48,6 +57,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     providers = sub.add_parser("providers", help="probe every provider and show availability")
     providers.add_argument("--json", action="store_true", help="machine-readable output")
+    providers.add_argument(
+        "--embeddings", action="store_true", help="probe the embedding backends instead of the chat ones"
+    )
 
     sub.add_parser("detect", help="print the auto-detected provider (exit 1 if none)")
     sub.add_parser("describe", help="print provider metadata as JSON (for tools and LLM agents)")
@@ -60,25 +72,56 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("-t", "--temperature", type=float, default=0.7, help="sampling temperature (default 0.7)")
     ask.add_argument("--max-tokens", type=int, default=None, help="maximum reply tokens")
     ask.add_argument("--no-stream", action="store_true", help="print the reply once, when complete")
+
+    embed = sub.add_parser("embed", help="embed texts (arguments or stdin lines) and print the vectors as JSON")
+    embed.add_argument("texts", nargs="*", help="texts to embed; one per stdin line when omitted")
+    embed.add_argument(
+        "-p", "--provider", help=f"one of: {', '.join(embedding_provider_names())} (default: auto-detect)"
+    )
+    embed.add_argument("-m", "--model", help="embedding model for the selected provider")
+    embed.add_argument("--summary", action="store_true", help="print provider, model and dimensions, not the vectors")
     return parser
 
 
-def _cmd_providers(as_json: bool) -> int:
+def _cmd_providers(as_json: bool, embeddings: bool = False) -> int:
     """Print the probe table.
 
     Args:
         as_json: Emit JSON instead of a text table.
+        embeddings: Probe the embedding backends instead of the chat ones.
 
     Returns:
         Exit code.
     """
-    statuses = probe_providers()
+    statuses = probe_embedders() if embeddings else probe_providers()
     if as_json:
         _out(json.dumps([s.to_dict() for s in statuses], indent=2))
         return 0
     for index, status in enumerate(statuses, start=1):
         mark = "OK " if status.available else "-- "
         _out(f"{index}. [{mark}] {status.provider.value:<20} {status.detail}")
+    return 0
+
+
+def _cmd_embed(args: argparse.Namespace) -> int:
+    """Run the ``embed`` command.
+
+    Args:
+        args: Parsed arguments.
+
+    Returns:
+        Exit code.
+    """
+    texts = list(args.texts) or [line for line in sys.stdin.read().splitlines() if line.strip()]
+    if not texts:
+        _err("llmrouter embed: no text given")
+        return 2
+    embedder = create_embedder(args.provider, args.model)
+    vectors = embedder.embed(texts)
+    if args.summary:
+        _out(json.dumps({"signature": embedder.signature, "count": len(vectors), "dimensions": len(vectors[0])}))
+    else:
+        _out(json.dumps({"signature": embedder.signature, "vectors": vectors}))
     return 0
 
 
@@ -126,13 +169,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         package_logger.setLevel(logging.DEBUG)
     try:
         if args.command == "providers":
-            return _cmd_providers(args.json)
+            return _cmd_providers(args.json, args.embeddings)
         if args.command == "detect":
             _out(detect_provider().value)
             return 0
         if args.command == "describe":
             _out(json.dumps(describe(), indent=2))
             return 0
+        if args.command == "embed":
+            return _cmd_embed(args)
         return _cmd_ask(args)
     except LLMError as exc:
         _err(f"llmrouter: {exc}")

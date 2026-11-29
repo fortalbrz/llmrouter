@@ -136,6 +136,10 @@ ignore = [
 [lint.per-file-ignores]
 "__init__.py" = ["unused-import", "undefined-local-with-import-star"] # Allow unused imports and star imports in init files
 "tests/**/*.py" = [
+    "unused-class-method-argument",  # fakes mirror the real signatures
+    "unused-static-method-argument",
+    "builtin-argument-shadowing",  # fakes of SDK methods that take ``input=``
+    "too-many-public-methods",  # one test class per component
     "float-equality-comparison",  # exact echo of a configured literal, not a computed float
     "unused-async",  # async fakes must mirror the async SDK signatures
     "compare-to-empty-string",  # explicit "" is the documented value under test

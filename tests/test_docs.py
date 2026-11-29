@@ -44,6 +44,14 @@ def test_readme_documents_the_login_and_install_commands():
         assert command in readme, f"README is missing: {command}"
 
 
+def test_embeddings_are_documented_everywhere():
+    for doc in ("README.md", "llms.txt", "llms-full.txt", "AGENTS.md"):
+        assert "mbedding" in (ROOT / doc).read_text(encoding="utf-8"), doc
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for needle in ("create_embedder", "LLMROUTER_EMBEDDING_PROVIDER", "llmrouter embed", "signature"):
+        assert needle in readme, needle
+
+
 def test_no_stale_gemini_cli_provider_in_the_docs():
     for doc in ("llms.txt", "llms-full.txt", "docs/providers.json"):
         text = (ROOT / doc).read_text(encoding="utf-8")
