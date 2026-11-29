@@ -2,9 +2,10 @@
 
 **One chat interface, eight LLM backends – plus text embeddings – with automatic provider detection, thread-safe and async.**
 
+![llm router logo](docs/img/logo.jpg)
+
 `llmrouter` gives Python programs a single, small API (`create_chat()` → `chat()` / `chat_stream()` / `achat()`) on top
-of Claude (Agent SDK or API), Gemini (API or Antigravity CLI), OpenAI Codex, Ollama and llama.cpp. If you do not choose a
-provider, it probes all of them in a fixed priority order and uses the first one that works.
+of Claude (Agent SDK or API), Gemini (Antigravity CLI), OpenAI Codex, Ollama and llama.cpp. If you do not choose a provider, it probes all of them in a fixed priority order and uses the first one that works.
 
 ```python
 from llmrouter import create_chat
@@ -769,8 +770,16 @@ documented error and left the history clean).
 `agy` was not installed on the development machine, so its `stream-json` handling is implemented from Google's
 documentation and tested with scripted child processes. Please open an issue if one misbehaves.
 
+
+## Autor
+
+- **[Jorge Albuquerque](mailto:quantamentalguy@gmail.com)**, Ph.D. [[LinkedIn](https://www.linkedin.com/in/jorgealbuquerque)] [[X](https://x.com/quantamentalguy)]
+- GitHub: [fortalbrz/llmopenfinance](https://github.com/fortalbrz/llmrouter)
+
 ## License
 
-MIT – see [`LICENSE`](LICENSE).
+[`MIT`](LICENSE).
 
 [Claude Agent SDK]: https://code.claude.com/docs/en/agent-sdk/python
+[Codex Agent SDK]: https://learn.chatgpt.com/docs/codex-sdk
+[Antigravity SDK]:https://antigravity.google/product/antigravity-sdk/
