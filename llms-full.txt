@@ -77,6 +77,7 @@ create_embedder(provider=None, model=None, *, models=None, default_models=None, 
 embed(texts, *, provider=None, model=None, **kwargs) -> list[list[float]]   # one-shot
 detect_embedding_provider(order=None, *, models=None, default_models=None); resolve_embedding_provider(...); probe_embedder(...);
 probe_embedders(...); embedding_provider_names(); get_embedder_class(p); acreate_embedder(...); aprobe_embedders(...)
+Classes: GeminiEmbedder, OllamaEmbedder, LlamaCppEmbedder (importable from llmrouter and llmrouter.providers).
 BaseEmbedder: embed(texts) -> list[Vector]; embed_one(text); await aembed(texts); verify_connection(); signature ("provider:model");
   attributes model, batch_size, max_retries (2), retry_backoff (0.5). Blank/non-string texts -> InvalidRequestError before any request.
   Answers are validated (count, non-empty, finite, same dimension). Stateless: one instance is shareable across threads/tasks, calls run in parallel.
