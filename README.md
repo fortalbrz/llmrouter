@@ -499,7 +499,7 @@ backend) · `bridge.py` (async→sync) · `cli.py`. See [`AGENTS.md`](AGENTS.md)
 
 ## Verification status
 
-The 202-test suite exercises every provider against fakes (no network, no credentials) and real child processes for
+The 203-test suite exercises every provider against fakes (no network, no credentials) and real child processes for
 the Gemini CLI backend. Live-verified on a development machine: provider probing and an end-to-end Ollama chat.
 The remaining live paths (Claude Agent SDK tiers, Anthropic API incl. refusal fallback, `google-genai`, a signed-in
 Gemini CLI, a running `llama-server`) are covered by tests against the documented SDK/CLI interfaces but need your

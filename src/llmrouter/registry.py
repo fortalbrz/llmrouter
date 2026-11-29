@@ -14,7 +14,7 @@ import importlib
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Union
 
 from llmrouter._util import getenv_first
 from llmrouter.base import BaseChat, Provider, ProviderStatus
@@ -24,6 +24,9 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
 logger = logging.getLogger(__name__)
+
+ModelMap = Union["Mapping[str, str]", "Mapping[Provider, str]"]
+"""Per-provider model names keyed by provider name/alias (``str``) or :class:`Provider`."""
 
 PROVIDER_ENV = "LLMROUTER_PROVIDER"
 AUTO = "auto"
@@ -270,8 +273,8 @@ def create_chat(
     provider: str | Provider | None = None,
     model: str | None = None,
     *,
-    models: Mapping[str | Provider, str] | None = None,
-    default_models: Mapping[str | Provider, str] | None = None,
+    models: ModelMap | None = None,
+    default_models: ModelMap | None = None,
     **kwargs: Any,
 ) -> BaseChat:
     """Create a chat session on the requested (or auto-detected) provider.

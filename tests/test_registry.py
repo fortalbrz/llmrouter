@@ -238,6 +238,12 @@ class TestCreateChat:
         assert registry.create_chat("ollama", default_models=defaults).model == "from-env"  # env beats app default
         assert registry.create_chat("ollama", "  ", default_models=defaults).model == "from-env"
 
+    def test_plain_provider_keyed_dicts_are_accepted(self):
+        """A dict[Provider, str] must type-check and work (Mapping keys are invariant)."""
+        by_enum: dict[Provider, str] = {Provider.OLLAMA: "enum-keyed"}
+        assert registry.create_chat("ollama", default_models=by_enum).model == "enum-keyed"
+        assert registry.create_chat("ollama", models=by_enum).model == "enum-keyed"
+
     def test_default_models_for_other_providers_are_ignored(self):
         assert registry.create_chat("ollama", default_models={"gemini": "g"}).model == "qwen3:8b"
 
