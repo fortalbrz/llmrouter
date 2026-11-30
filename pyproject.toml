@@ -47,25 +47,25 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/fortalbrz/llmrouter"
-Issues = "https://github.com/fortalbrz/llmrouter/issues"
+Homepage = "https://github.com/fortalbrz/pyllmrouter"
+Issues = "https://github.com/fortalbrz/pyllmrouter/issues"
 
 [project.scripts]
-llmrouter = "llmrouter.cli:main"
+pyllmrouter = "pyllmrouter.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/llmrouter"]
+packages = ["src/pyllmrouter"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --cov=llmrouter --cov-report=term-missing --cov-fail-under=90"
+addopts = "-v --cov=pyllmrouter --cov-report=term-missing --cov-fail-under=90"
 strict_markers = true
 usefixtures = ["_clean_environment"]
 
 [tool.coverage.run]
 branch = true
-source = ["llmrouter"]
+source = ["pyllmrouter"]
 
 [tool.pyrefly]
 project-includes = ["src/**/*.py", "tests/**/*.py"]

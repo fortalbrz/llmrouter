@@ -11,12 +11,12 @@ import httpx
 import ollama
 import pytest
 
-from llmrouter import base
-from llmrouter.bridge import aiterate_sync
-from llmrouter.errors import InvalidRequestError, LLMError, TransientLLMError
-from llmrouter.providers import llamacpp
-from llmrouter.providers.llamacpp import LlamaCppChat, LlamaCppServer
-from llmrouter.providers.ollama import OllamaChat
+from pyllmrouter import base
+from pyllmrouter.bridge import aiterate_sync
+from pyllmrouter.errors import InvalidRequestError, LLMError, TransientLLMError
+from pyllmrouter.providers import llamacpp
+from pyllmrouter.providers.llamacpp import LlamaCppChat, LlamaCppServer
+from pyllmrouter.providers.ollama import OllamaChat
 from tests.conftest import FakeChat
 
 
@@ -141,7 +141,7 @@ class TestAiterateSync:
             return [x async for x in aiterate_sync(factory)]
 
         assert asyncio.run(main()) == [0, 1, 2]
-        assert threads == {"llmrouter-async-bridge"}
+        assert threads == {"pyllmrouter-async-bridge"}
 
     def test_factory_and_iterator_errors_propagate(self):
         def broken_factory(_stop):

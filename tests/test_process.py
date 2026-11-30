@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from llmrouter._process import CliError, stream_process
+from pyllmrouter._process import CliError, stream_process
 
 PY = sys.executable
 
@@ -84,6 +84,6 @@ def test_child_that_never_reads_a_large_stdin_does_not_break_the_runner():
 
 
 def test_cli_error_is_an_llm_error():
-    from llmrouter import LLMError
+    from pyllmrouter import LLMError
 
     assert issubclass(CliError, LLMError)

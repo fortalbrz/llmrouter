@@ -179,7 +179,7 @@ convention = "google" #
 [lint.isort]
 combine-as-imports = true
 split-on-trailing-comma = false
-known-first-party = ["llmrouter"]
+known-first-party = ["pyllmrouter"]
 
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all" # Enforce absolute imports for clarity

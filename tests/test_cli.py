@@ -1,4 +1,4 @@
-"""Tests for the ``llmrouter`` command line."""
+"""Tests for the ``pyllmrouter`` command line."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from llmrouter import cli
-from llmrouter.base import Provider, ProviderStatus
-from llmrouter.errors import LLMError, NoProviderAvailableError
+from pyllmrouter import cli
+from pyllmrouter.base import Provider, ProviderStatus
+from pyllmrouter.errors import LLMError, NoProviderAvailableError
 from tests.conftest import FakeChat
 
 
@@ -68,7 +68,7 @@ class TestDetectAndDescribe:
 
     def test_describe_is_json(self, capsys):
         assert cli.main(["describe"]) == 0
-        assert json.loads(capsys.readouterr().out)["name"] == "llmrouter"
+        assert json.loads(capsys.readouterr().out)["name"] == "pyllmrouter"
 
 
 class TestAsk:
@@ -106,7 +106,7 @@ class TestAsk:
     def test_verbose_enables_debug_logging(self, fake_create, capsys):
         import logging
 
-        package_logger = logging.getLogger("llmrouter")
+        package_logger = logging.getLogger("pyllmrouter")
         handlers, level = list(package_logger.handlers), package_logger.level
         try:
             assert cli.main(["-v", "ask", "hi"]) == 0
@@ -119,8 +119,8 @@ class TestAsk:
 
 
 def test_python_dash_m_entry_point(monkeypatch, capsys):
-    monkeypatch.setattr("sys.argv", ["llmrouter", "describe"])
+    monkeypatch.setattr("sys.argv", ["pyllmrouter", "describe"])
     with pytest.raises(SystemExit) as info:
-        runpy.run_module("llmrouter", run_name="__main__")
+        runpy.run_module("pyllmrouter", run_name="__main__")
     assert info.value.code == 0
-    assert json.loads(capsys.readouterr().out)["name"] == "llmrouter"
+    assert json.loads(capsys.readouterr().out)["name"] == "pyllmrouter"

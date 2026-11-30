@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from llmrouter._process import CliError
-from llmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError, TransientLLMError
-from llmrouter.providers import codex
-from llmrouter.providers.codex import CodexChat
+from pyllmrouter._process import CliError
+from pyllmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError, TransientLLMError
+from pyllmrouter.providers import codex
+from pyllmrouter.providers.codex import CodexChat
 
 
 class FakeCodexError(Exception):
@@ -193,7 +193,7 @@ class TestConstruction:
         assert CodexChat(backend="cli")._resolve_backend() == "cli"
         monkeypatch.setattr(codex, "module_available", lambda _m: False)
         assert CodexChat()._resolve_backend() == "cli"
-        with pytest.raises(ProviderUnavailableError, match=r"llmrouter\[codex\]"):
+        with pytest.raises(ProviderUnavailableError, match=r"pyllmrouter\[codex\]"):
             CodexChat(backend="sdk")._resolve_backend()
         monkeypatch.setattr(codex, "codex_executable", lambda: None)
         with pytest.raises(ProviderUnavailableError, match="not installed"):
@@ -299,7 +299,7 @@ class TestCliTransport:
         assert seen["stdin_data"] == "<system>\nbe brief\n</system>\nhi"
         assert seen["label"] == "Codex CLI"
         assert seen["timeout"] == pytest.approx(11.0)
-        assert Path(seen["cwd"]).name.startswith("llmrouter-codex-")
+        assert Path(seen["cwd"]).name.startswith("pyllmrouter-codex-")
 
     def test_login_problems_get_an_actionable_message(self, monkeypatch):
         monkeypatch.setattr(codex, "codex_executable", lambda: "/bin/codex")

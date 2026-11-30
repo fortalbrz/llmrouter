@@ -1,4 +1,4 @@
-"""Thread-safety and asyncio behaviour of BaseChat (the contract documented in llmrouter.base)."""
+"""Thread-safety and asyncio behaviour of BaseChat (the contract documented in pyllmrouter.base)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
-from llmrouter import registry
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
-from llmrouter.errors import ChatBusyError, InvalidRequestError, LLMError
+from pyllmrouter import registry
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus
+from pyllmrouter.errors import ChatBusyError, InvalidRequestError, LLMError
 from tests.conftest import FakeChat
 
 if TYPE_CHECKING:

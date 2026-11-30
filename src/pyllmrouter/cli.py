@@ -11,8 +11,8 @@ import logging
 import sys
 from typing import TYPE_CHECKING
 
-from llmrouter.errors import LLMError
-from llmrouter.registry import (
+from pyllmrouter.errors import LLMError
+from pyllmrouter.registry import (
     create_chat,
     create_embedder,
     describe,

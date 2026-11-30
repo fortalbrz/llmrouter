@@ -5,14 +5,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from llmrouter import describe
+from pyllmrouter import describe
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_providers_json_matches_describe():
     committed = json.loads((ROOT / "docs" / "providers.json").read_text(encoding="utf-8"))
-    assert committed == describe(), "run: uv run llmrouter describe > docs/providers.json"
+    assert committed == describe(), "run: uv run pyllmrouter describe > docs/providers.json"
 
 
 def test_llm_docs_mention_every_provider():
@@ -48,7 +48,7 @@ def test_embeddings_are_documented_everywhere():
     for doc in ("README.md", "llms.txt", "llms-full.txt", "AGENTS.md"):
         assert "mbedding" in (ROOT / doc).read_text(encoding="utf-8"), doc
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for needle in ("create_embedder", "LLMROUTER_EMBEDDING_PROVIDER", "llmrouter embed", "signature"):
+    for needle in ("create_embedder", "pyllmrouter_EMBEDDING_PROVIDER", "pyllmrouter embed", "signature"):
         assert needle in readme, needle
 
 

@@ -11,9 +11,9 @@ import pytest
 from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
 from claude_agent_sdk.types import StreamEvent
 
-from llmrouter.errors import LLMError, ProviderUnavailableError
-from llmrouter.providers import claude_agent
-from llmrouter.providers.claude_agent import ClaudeAgentLoginChat, ClaudeAgentTokenChat
+from pyllmrouter.errors import LLMError, ProviderUnavailableError
+from pyllmrouter.providers import claude_agent
+from pyllmrouter.providers.claude_agent import ClaudeAgentLoginChat, ClaudeAgentTokenChat
 
 
 def _delta(text: str) -> StreamEvent:

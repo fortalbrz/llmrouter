@@ -7,10 +7,10 @@ import logging
 
 import pytest
 
-from llmrouter import registry
-from llmrouter.base import Provider, ProviderStatus
-from llmrouter.errors import LLMError, NoProviderAvailableError, UnknownProviderError
-from llmrouter.providers import (
+from pyllmrouter import registry
+from pyllmrouter.base import Provider, ProviderStatus
+from pyllmrouter.errors import LLMError, NoProviderAvailableError, UnknownProviderError
+from pyllmrouter.providers import (
     AnthropicChat,
     AntigravityChat,
     ClaudeAgentLoginChat,
@@ -88,7 +88,7 @@ class TestNames:
         assert order.index("codex") + 1 == order.index("ollama")
 
     def test_legacy_gemini_cli_alias_maps_to_antigravity_with_a_warning(self, caplog):
-        with caplog.at_level("WARNING", logger="llmrouter.registry"):
+        with caplog.at_level("WARNING", logger="pyllmrouter.registry"):
             assert registry.normalize_provider("gemini-cli") is Provider.ANTIGRAVITY
             assert registry.normalize_provider("Gemini_CLI") is Provider.ANTIGRAVITY
         assert "deprecated" in caplog.text
@@ -169,7 +169,7 @@ class TestDetection:
 
     def test_detection_is_logged(self, monkeypatch, caplog):
         _only_available(monkeypatch, {Provider.OLLAMA})
-        with caplog.at_level(logging.INFO, logger="llmrouter.registry"):
+        with caplog.at_level(logging.INFO, logger="pyllmrouter.registry"):
             registry.detect_provider()
         assert "auto-detected provider ollama" in caplog.text
 
@@ -177,14 +177,14 @@ class TestDetection:
         """End-to-end precedence with the real probes (no stubs): token > API key > Gemini key."""
         monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
         monkeypatch.setenv("GEMINI_API_KEY", "k")
-        monkeypatch.setattr("llmrouter.providers.claude_agent.claude_login_status", lambda: (False, "no login"))
+        monkeypatch.setattr("pyllmrouter.providers.claude_agent.claude_login_status", lambda: (False, "no login"))
         assert registry.detect_provider() is Provider.ANTHROPIC
         monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "t")
         assert registry.detect_provider() is Provider.CLAUDE_AGENT_TOKEN
 
     def test_real_probes_login_beats_api_key(self, monkeypatch):
         monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
-        monkeypatch.setattr("llmrouter.providers.claude_agent.claude_login_status", lambda: (True, "logged in"))
+        monkeypatch.setattr("pyllmrouter.providers.claude_agent.claude_login_status", lambda: (True, "logged in"))
         assert registry.detect_provider() is Provider.CLAUDE_AGENT_LOGIN
 
 
@@ -196,12 +196,12 @@ class TestResolveProvider:
 
     def test_env_variable_skips_detection(self, monkeypatch):
         calls = _only_available(monkeypatch, {Provider.GEMINI})
-        monkeypatch.setenv("LLMROUTER_PROVIDER", "llamacpp")
+        monkeypatch.setenv("pyllmrouter_PROVIDER", "llamacpp")
         assert registry.resolve_provider() is Provider.LLAMACPP
         assert calls == []
 
     def test_explicit_beats_env(self, monkeypatch):
-        monkeypatch.setenv("LLMROUTER_PROVIDER", "llamacpp")
+        monkeypatch.setenv("pyllmrouter_PROVIDER", "llamacpp")
         assert registry.resolve_provider("gemini") is Provider.GEMINI
 
     @pytest.mark.parametrize("unset", [None, "", "  ", "auto", "AUTO"])
@@ -211,7 +211,7 @@ class TestResolveProvider:
 
     def test_auto_in_env_triggers_detection(self, monkeypatch):
         _only_available(monkeypatch, {Provider.GEMINI})
-        monkeypatch.setenv("LLMROUTER_PROVIDER", "auto")
+        monkeypatch.setenv("pyllmrouter_PROVIDER", "auto")
         assert registry.resolve_provider() is Provider.GEMINI
 
     def test_unknown_explicit_provider_is_an_error_not_a_fallback(self, monkeypatch):

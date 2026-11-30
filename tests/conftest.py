@@ -8,15 +8,15 @@ from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
-from llmrouter import base
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
+from pyllmrouter import base
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
 _ENV_VARS = (
-    "LLMROUTER_PROVIDER",
+    "pyllmrouter_PROVIDER",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "CLAUDE_CLI_PATH",
     "CLAUDE_AGENT_MODEL",
@@ -49,7 +49,7 @@ _ENV_VARS = (
 
 @pytest.fixture
 def _clean_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Remove every llmrouter-relevant variable and point HOME at an empty directory."""
+    """Remove every pyllmrouter-relevant variable and point HOME at an empty directory."""
     for name in _ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     home = tmp_path / "home"

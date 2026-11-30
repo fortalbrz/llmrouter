@@ -10,10 +10,10 @@ from typing import Any
 
 import pytest
 
-from llmrouter._process import CliError
-from llmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError
-from llmrouter.providers import antigravity_cli
-from llmrouter.providers.antigravity_cli import AntigravityChat
+from pyllmrouter._process import CliError
+from pyllmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError
+from pyllmrouter.providers import antigravity_cli
+from pyllmrouter.providers.antigravity_cli import AntigravityChat
 
 
 def step(text: str, state: str, index: int = 3) -> str:
@@ -227,7 +227,7 @@ class TestStreamAssembly:
 
     def test_mismatching_result_keeps_the_streamed_text_and_warns(self, feed, caplog):
         feed(INIT, step("streamed", "ACTIVE"), result("something else"))
-        with caplog.at_level(logging.WARNING, logger="llmrouter.providers.antigravity_cli"):
+        with caplog.at_level(logging.WARNING, logger="pyllmrouter.providers.antigravity_cli"):
             assert AntigravityChat().chat("q") == "streamed"
         assert "differs" in caplog.text
 
@@ -252,7 +252,7 @@ class TestInvocation:
         assert argv[-2:] == ["--model", "gemini-x"]
         assert kwargs["timeout"] == pytest.approx(9.0)
         assert kwargs["label"] == "agy"
-        assert Path(kwargs["cwd"]).name.startswith("llmrouter-agy-")  # empty throwaway working directory
+        assert Path(kwargs["cwd"]).name.startswith("pyllmrouter-agy-")  # empty throwaway working directory
 
     def test_multi_turn_prompt_is_a_transcript(self, feed):
         holder = feed(INIT, step("a", "DONE"), result("a"))

@@ -6,8 +6,8 @@ import asyncio
 
 import pytest
 
-from llmrouter.base import Provider, ProviderStatus, render_prompt, split_system
-from llmrouter.errors import LLMError
+from pyllmrouter.base import Provider, ProviderStatus, render_prompt, split_system
+from pyllmrouter.errors import LLMError
 from tests.conftest import FakeChat
 
 

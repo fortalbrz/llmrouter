@@ -1,21 +1,21 @@
-# llmrouter
+# py llm router
 
 **One chat interface, eight LLM backends – plus text embeddings – with automatic provider detection, thread-safe and async.**
 
 ![llm router logo](docs/img/logo.jpg)
 
-`llmrouter` gives Python programs a single, small API (`create_chat()` → `chat()` / `chat_stream()` / `achat()`) on top
+`pyllmrouter` gives Python programs a single, small API (`create_chat()` → `chat()` / `chat_stream()` / `achat()`) on top
 of Claude (Agent SDK or API), Gemini (Antigravity CLI), OpenAI Codex, Ollama and llama.cpp. If you do not choose a provider, it probes all of them in a fixed priority order and uses the first one that works.
 
 ```python
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 chat = create_chat()  # no provider set → auto-detect
 print(chat.chat("Name three primary colours."))
 ```
 
 > Machine-readable docs for LLMs and agents: [`llms.txt`](llms.txt), [`llms-full.txt`](llms-full.txt),
-> [`docs/providers.json`](docs/providers.json), [`AGENTS.md`](AGENTS.md), or run `llmrouter describe`.
+> [`docs/providers.json`](docs/providers.json), [`AGENTS.md`](AGENTS.md), or run `pyllmrouter describe`.
 
 ---
 
@@ -26,7 +26,7 @@ print(chat.chat("Name three primary colours."))
 6. [Python API](#python-api) · [Embeddings](#embeddings) · 7. [Concurrency, async and robustness](#concurrency-async-and-robustness) ·
 8. [Command line](#command-line) · 9. [Environment variables](#environment-variables) · 10. [Recipes](#recipes) ·
 11. [Errors and resilience](#errors-and-resilience) · 12. [Troubleshooting](#troubleshooting) ·
-13. [Using llmrouter in another project](#using-llmrouter-in-another-project) · 14. [Development](#development) ·
+13. [Using pyllmrouter in another project](#using-pyllmrouter-in-another-project) · 14. [Development](#development) ·
 15. [Verification status](#verification-status)
 
 ---
@@ -49,16 +49,16 @@ print(chat.chat("Name three primary colours."))
 
 ## Install
 
-`llmrouter` is installed from GitHub.
+`pyllmrouter` is installed from GitHub.
 
 ```bash
 # everything (all provider SDKs)
-uv add "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
+uv add "pyllmrouter[all]"
 # or with pip
-pip install "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[all]"
 
 # only what you use
-pip install "pyllmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[ollama]"
 ```
 
 | Extra | Installs | Needed by provider |
@@ -76,7 +76,7 @@ Requires Python ≥ 3.10.
 ## Quick start
 
 ```python
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 # 1. Automatic: first working provider in priority order.
 chat = create_chat()
@@ -99,7 +99,7 @@ async for token in chat.achat_stream("hello again"):
     print(token, end="")
 
 # 6. One-shot helpers (sync and async).
-from llmrouter import complete, acomplete
+from pyllmrouter import complete, acomplete
 
 print(complete("Translate 'bom dia' to English", provider="claude"))
 ```
@@ -108,7 +108,7 @@ print(complete("Translate 'bom dia' to English", provider="claude"))
 
 Provider selection has exactly two modes:
 
-1. **A provider is set** – by the `provider` argument, `--provider`, or the `LLMROUTER_PROVIDER` environment
+1. **A provider is set** – by the `provider` argument, `--provider`, or the `pyllmrouter_PROVIDER` environment
    variable (argument wins over variable). That provider is used. **No probing happens.** If it is unusable you get
    a precise error (missing credential, missing SDK, …). An unknown name is an error, never a silent fallback.
 2. **No provider is set** (`None`, `""` or `"auto"`) – **auto-detection** walks all eight providers in this order and
@@ -126,22 +126,22 @@ Provider selection has exactly two modes:
 | 8 | `llamacpp` | llama.cpp `llama-server` | `GET /health` answers 200 |
 
 Probes are cheap and side-effect free: **no tokens are spent**. If none works, `NoProviderAvailableError` lists the
-reason for every provider. The choice is logged at `INFO` (logger `llmrouter.registry`).
+reason for every provider. The choice is logged at `INFO` (logger `pyllmrouter.registry`).
 
 ```bash
-llmrouter providers      # probe all eight and show why each is (un)available
-llmrouter detect         # print the provider auto-detection would pick
+pyllmrouter providers      # probe all eight and show why each is (un)available
+pyllmrouter detect         # print the provider auto-detection would pick
 ```
 
 Accepted spellings (case-insensitive, `_`/space ≡ `-`): the canonical ids above, plus aliases such as `claude`
 (= `anthropic`, backward compatible), `claude-oauth`, `claude-login`, `claude-agent`, `google`, `google-genai`,
-`agy`, `antigravity-cli`, `openai-codex`, `codex-sdk`, `llama.cpp`, `llama-server`. Full list: `llmrouter describe`.
+`agy`, `antigravity-cli`, `openai-codex`, `codex-sdk`, `llama.cpp`, `llama-server`. Full list: `pyllmrouter describe`.
 
 > **`gemini-cli` was removed.** Google ended "Sign in with Google" for individual accounts in the legacy Gemini CLI,
 > so the id now resolves (with a deprecation warning) to `antigravity`. See [provider 5](#5-antigravity--antigravity-cli-agy).
 
 > **Note on the default.** Because auto-detection prefers Claude, a machine that has `ANTHROPIC_API_KEY` set will use it
-> when you give no provider. To stay local, set `LLMROUTER_PROVIDER=ollama`.
+> when you give no provider. To stay local, set `pyllmrouter_PROVIDER=ollama`.
 
 ## Provider guides
 
@@ -152,10 +152,10 @@ Every provider honours `model=` (or its own environment variable); a blank model
 Uses your Claude subscription through the official [Claude Agent SDK].
 
 ```bash
-pip install "pyllmrouter[claude-agent] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[claude-agent] @ git+https://github.com/fortalbrz/pyllmrouter.git"
 claude setup-token                      # one-off: creates a long-lived OAuth token (valid for 1 year)
 export CLAUDE_CODE_OAUTH_TOKEN=...      # PowerShell: $env:CLAUDE_CODE_OAUTH_TOKEN = "..."
-llmrouter ask -p claude-agent-token "hello"
+pyllmrouter ask -p claude-agent-token "hello"
 ```
 
 `claude setup-token` prints the token **once** (the screenshot below has it redacted) and tells you how to use it:
@@ -175,7 +175,7 @@ Same engine, but authenticated by the stored `claude` CLI login.
 
 ```bash
 claude auth login        # one-off, interactive (opens a browser)
-llmrouter ask -p claude-agent-login "hello"
+pyllmrouter ask -p claude-agent-login "hello"
 ```
 
 * Detection runs `claude auth status` with credential variables blanked, so an exported API key can never be
@@ -186,9 +186,9 @@ llmrouter ask -p claude-agent-login "hello"
 ### 3. `anthropic` – Claude API key
 
 ```bash
-pip install "pyllmrouter[anthropic] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[anthropic] @ git+https://github.com/fortalbrz/pyllmrouter.git"
 export ANTHROPIC_API_KEY=sk-ant-...      # legacy name CLAUDE_TOKEN is also read
-llmrouter ask -p anthropic "hello"
+pyllmrouter ask -p anthropic "hello"
 ```
 
 * Default model `claude-opus-5-5`; override with `model=`, `CLAUDE_MODEL` or `ANTHROPIC_MODEL`.
@@ -201,9 +201,9 @@ llmrouter ask -p anthropic "hello"
 ### 4. `gemini` – Gemini API key (`google-genai`)
 
 ```bash
-pip install "pyllmrouter[gemini] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[gemini] @ git+https://github.com/fortalbrz/pyllmrouter.git"
 export GEMINI_API_KEY=...                # GOOGLE_API_KEY also accepted
-llmrouter ask -p gemini "hello"
+pyllmrouter ask -p gemini "hello"
 ```
 
 * Default model `gemini-3.5-flash`; override with `model=` or `GEMINI_MODEL`.
@@ -216,7 +216,7 @@ llmrouter ask -p gemini "hello"
 (`@google/gemini-cli`) for individual accounts – Free, Google AI Pro and Google AI Ultra. The legacy CLI now only
 works with Enterprise licences or a paid / AI Studio API key. Individual users were moved to the **Antigravity CLI**
 (binary name **`agy`**), a standalone binary (no Node.js required) that uses your Google AI Pro/Ultra quota.
-llmrouter therefore drives `agy` in headless mode through `subprocess`; if you have a Gemini **API key** instead, use
+pyllmrouter therefore drives `agy` in headless mode through `subprocess`; if you have a Gemini **API key** instead, use
 provider 4 (`gemini`).
 
 **Install** – pick your platform, then check it:
@@ -238,7 +238,7 @@ agy --version      # verify the installation (open a new terminal if the command
 agy                # first run: sign in with your Google account
 ```
 
-The installer puts the binary in `%LOCALAPPDATA%\agy\bin` (Windows) or `~/.local/bin` (Linux/macOS/WSL); llmrouter also
+The installer puts the binary in `%LOCALAPPDATA%\agy\bin` (Windows) or `~/.local/bin` (Linux/macOS/WSL); pyllmrouter also
 looks there if `PATH` was not updated yet. Running `agy` once starts the OAuth sign-in: your browser opens
 automatically, or – over SSH/WSL without a browser – the terminal prints a URL and waits for the authorization code:
 
@@ -247,24 +247,24 @@ automatically, or – over SSH/WSL without a browser – the terminal prints a U
 After signing in, use it from Python or the shell:
 
 ```bash
-agy -p "In one sentence, what is a git rebase?"     # what llmrouter runs under the hood (headless)
-llmrouter ask -p antigravity "hello"
+agy -p "In one sentence, what is a git rebase?"     # what pyllmrouter runs under the hood (headless)
+pyllmrouter ask -p antigravity "hello"
 ```
 
 ```python
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 chat = create_chat("antigravity", "gemini-3.8-flash-medium")  # slugs: run `agy models`
 ```
 
 **Optional – the Python SDK.** `pip install google-antigravity` installs Google's *Antigravity SDK* for building your
 own agents in Python (async `Agent`, preview; it authenticates with a Gemini API key). It is a separate product and is
-**not needed** by llmrouter, which uses the CLI.
+**not needed** by pyllmrouter, which uses the CLI.
 
 * How it runs: `agy -p "<prompt>" --output-format stream-json --disable-slash-commands [--model slug] [--mode mode]`, in an **empty temporary
   directory** (the agent has no project files), with stdin closed. The answer streams from `agent_response`
   `text_delta` events and is reconciled with the final `result.response`, so nothing is duplicated or lost.
-* The prompt is one command-line argument: llmrouter refuses prompts over 30 000 characters on Windows (120 000
+* The prompt is one command-line argument: pyllmrouter refuses prompts over 30 000 characters on Windows (120 000
   elsewhere) with a clear error – use another provider for those.
 * Env: `AGY_CLI_PATH` (binary), `AGY_CLI_TIMEOUT` (default 600 s), `AGY_CLI_MODEL`, `AGY_CLI_MODE`
   (`accept-edits` | `auto` | `plan`; unset = CLI default).
@@ -300,12 +300,12 @@ Then add the **official Python SDK** (recommended – it streams token deltas an
 CLI is optional):
 
 ```bash
-pip install "pyllmrouter[codex] @ git+https://github.com/fortalbrz/llmrouter.git"   # installs openai-codex (import openai_codex)
-llmrouter ask -p codex "hello"
+pip install "pyllmrouter[codex] @ git+https://github.com/fortalbrz/pyllmrouter.git"   # installs openai-codex (import openai_codex)
+pyllmrouter ask -p codex "hello"
 ```
 
 ```python
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 chat = create_chat("codex")  # SDK when installed, else the CLI
 chat = create_chat("codex", backend="cli")  # force `codex exec` (also "sdk" / "auto")
@@ -328,9 +328,9 @@ chat = create_chat("codex", backend="cli")  # force `codex exec` (also "sdk" / "
 ### 7. `ollama` – Ollama server
 
 ```bash
-pip install "pyllmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[ollama] @ git+https://github.com/fortalbrz/pyllmrouter.git"
 ollama serve & ollama pull qwen3:8b
-llmrouter ask -p ollama -m qwen3:8b "hello"
+pyllmrouter ask -p ollama -m qwen3:8b "hello"
 ```
 
 * URL: `base_url=`, else `OLLAMA_SERVER` / `OLLAMA_HOST`, else `http://localhost:11434`.
@@ -344,7 +344,7 @@ option so the model's own chat template is used:
 
 ```bash
 llama-server -m model.gguf --port 8080 --jinja
-llmrouter ask -p llamacpp "hello"
+pyllmrouter ask -p llamacpp "hello"
 ```
 
 * URL: `base_url=` / `LLAMACPP_SERVER` (default `http://localhost:8080`); bearer token from `LLAMACPP_API_KEY` when
@@ -354,7 +354,7 @@ llmrouter ask -p llamacpp "hello"
 * Let Python run the server for you (it waits for `/health`, stops on exit, and is safe to start from several threads):
 
 ```python
-from llmrouter import LlamaCppChat, LlamaCppServer
+from pyllmrouter import LlamaCppChat, LlamaCppServer
 
 with LlamaCppServer("model.gguf", port=8080, extra_args=("-c", "8192", "-ngl", "99")) as server:
     chat = LlamaCppChat(base_url=server.base_url)
@@ -383,7 +383,7 @@ with LlamaCppServer("model.gguf", port=8080, extra_args=("-c", "8192", "-ngl", "
 ## Python API
 
 ```python
-from llmrouter import (
+from pyllmrouter import (
     create_chat,
     complete,  # factory + one-shot
     acreate_chat,
@@ -417,7 +417,7 @@ from llmrouter import (
 
 | Argument | Meaning |
 |---|---|
-| `provider` | name/alias/`Provider`. `None`, `""`, `"auto"` → `LLMROUTER_PROVIDER`, then auto-detection |
+| `provider` | name/alias/`Provider`. `None`, `""`, `"auto"` → `pyllmrouter_PROVIDER`, then auto-detection |
 | `model` | model for the selected provider (blank → env var → provider default) |
 | `models` | `{provider: model}` map – use it with auto-detection, where the winner is unknown in advance; wins over `model` |
 | `default_models` | `{provider: model}` application defaults; lowest precedence (below the provider's env var) |
@@ -456,7 +456,7 @@ you stop iterating a stream early, or the task is cancelled, the user message is
 ### Diagnostics
 
 ```python
-from llmrouter import probe_providers
+from pyllmrouter import probe_providers
 
 for s in probe_providers():  # all eight, probed concurrently
     print(s.provider, s.available, s.detail)
@@ -475,7 +475,7 @@ environment variable, then auto-detection – but only providers with an embeddi
 | `claude-agent-*`, `anthropic`, `antigravity`, `codex` | **no** (no embeddings API) | – | – |
 
 ```python
-from llmrouter import create_embedder, embed
+from pyllmrouter import create_embedder, embed
 
 embedder = create_embedder()  # auto-detect: gemini > ollama > llamacpp, first usable one
 embedder = create_embedder("ollama", "qwen3-embedding:4b")
@@ -488,7 +488,7 @@ vectors = embed(["quick one-shot"], provider="gemini")
 ```
 
 * **Selection.** `create_embedder(provider, model, models=, default_models=)` mirrors `create_chat`: an explicit provider (or
-  `LLMROUTER_EMBEDDING_PROVIDER`) is used without probing; otherwise the first *embedding-capable* provider whose probe
+  `pyllmrouter_EMBEDDING_PROVIDER`) is used without probing; otherwise the first *embedding-capable* provider whose probe
   succeeds wins. The probe checks that the **model exists** (Ollama: `ollama pull <model>` hint). Model precedence is the same
   as for chat (`models` > `model` > `*_EMBED_MODEL` env var > `default_models` > library default). Asking for the embeddings
   of `anthropic`, `codex`, … raises `ProviderUnavailableError` listing the capable providers.
@@ -502,8 +502,8 @@ vectors = embed(["quick one-shot"], provider="gemini")
   vectors and re-index when it changes.
 
 ```bash
-llmrouter providers --embeddings                  # probe the embedding backends
-llmrouter embed -p ollama -m qwen3-embedding:4b --summary "hello"   # {"signature": ..., "dimensions": 2560}
+pyllmrouter providers --embeddings                  # probe the embedding backends
+pyllmrouter embed -p ollama -m qwen3-embedding:4b --summary "hello"   # {"signature": ..., "dimensions": 2560}
 ```
 
 ## Concurrency, async and robustness
@@ -524,7 +524,7 @@ llmrouter embed -p ollama -m qwen3-embedding:4b --summary "hello"   # {"signatur
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 shared = create_chat("ollama")  # one chat shared by all threads: turns are queued
 with ThreadPoolExecutor(8) as pool:
@@ -542,7 +542,7 @@ loop is never blocked and slow streams cannot starve its executor.
 
 ```python
 import asyncio
-from llmrouter import acreate_chat
+from pyllmrouter import acreate_chat
 
 
 async def main() -> None:
@@ -583,18 +583,18 @@ message, a non-finite or non-numeric `temperature`, and a non-positive or non-in
 ## Command line
 
 ```text
-llmrouter providers [--json] [--embeddings]   probe every provider (or the embedding backends)
-llmrouter detect                      print the auto-detected provider (exit 1 if none)
-llmrouter describe                    provider catalogue as JSON
-llmrouter ask [PROMPT] [-p PROVIDER] [-m MODEL] [-s SYSTEM] [-t TEMP] [--max-tokens N] [--no-stream]
-llmrouter embed [TEXT...] [-p PROVIDER] [-m MODEL] [--summary]   embeddings as JSON (texts or stdin lines)
-llmrouter -v ...                      debug logging on stderr (shows the selection)
-python -m llmrouter ...               same thing
+pyllmrouter providers [--json] [--embeddings]   probe every provider (or the embedding backends)
+pyllmrouter detect                      print the auto-detected provider (exit 1 if none)
+pyllmrouter describe                    provider catalogue as JSON
+pyllmrouter ask [PROMPT] [-p PROVIDER] [-m MODEL] [-s SYSTEM] [-t TEMP] [--max-tokens N] [--no-stream]
+pyllmrouter embed [TEXT...] [-p PROVIDER] [-m MODEL] [--summary]   embeddings as JSON (texts or stdin lines)
+pyllmrouter -v ...                      debug logging on stderr (shows the selection)
+python -m pyllmrouter ...               same thing
 ```
 
 ```bash
-echo "Summarise this in one line" | llmrouter ask -p gemini
-git diff | llmrouter ask -s "You are a code reviewer" -p claude-agent-login
+echo "Summarise this in one line" | pyllmrouter ask -p gemini
+git diff | pyllmrouter ask -s "You are a code reviewer" -p claude-agent-login
 ```
 
 Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage error (e.g. empty prompt).
@@ -603,8 +603,8 @@ Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `LLMROUTER_PROVIDER` | selection | provider to use when none is passed (`auto` = detect) |
-| `LLMROUTER_EMBEDDING_PROVIDER` | embeddings | embedding provider to use when none is passed (`auto` = detect) |
+| `pyllmrouter_PROVIDER` | selection | provider to use when none is passed (`auto` = detect) |
+| `pyllmrouter_EMBEDDING_PROVIDER` | embeddings | embedding provider to use when none is passed (`auto` = detect) |
 | `OLLAMA_EMBED_MODEL`, `GEMINI_EMBED_MODEL`, `LLAMACPP_EMBED_MODEL`, `LLAMACPP_EMBED_SERVER` | embeddings | embedding model per provider, and the llama-server used for embeddings |
 | `CLAUDE_CODE_OAUTH_TOKEN` | claude-agent-token | OAuth token from `claude setup-token` |
 | `CLAUDE_CLI_PATH` | claude-agent-* | path of the `claude` binary |
@@ -623,7 +623,7 @@ Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage
 **Prefer local, fall back to cloud.** Auto-detection prefers cloud; pass an explicit order instead:
 
 ```python
-from llmrouter import create_chat, detect_provider
+from pyllmrouter import create_chat, detect_provider
 
 chat = create_chat(detect_provider(["ollama", "llamacpp", "codex", "anthropic", "gemini"]))
 ```
@@ -632,7 +632,7 @@ chat = create_chat(detect_provider(["ollama", "llamacpp", "codex", "anthropic", 
 
 ```python
 import argparse
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--provider")
@@ -646,7 +646,7 @@ chat = create_chat(args.provider, args.model)  # provider None → auto-detect
 ```python
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
-from llmrouter import create_chat
+from pyllmrouter import create_chat
 
 app = FastAPI()
 
@@ -661,7 +661,7 @@ async def ask(q: str):
 
 ```python
 import logging
-from llmrouter import LLMError, complete
+from pyllmrouter import LLMError, complete
 
 log = logging.getLogger(__name__)
 
@@ -674,10 +674,10 @@ def safe(prompt: str) -> str | None:
         return None
 ```
 
-**Unit-test code that uses llmrouter** – subclass `BaseChat`:
+**Unit-test code that uses pyllmrouter** – subclass `BaseChat`:
 
 ```python
-from llmrouter import BaseChat, Provider, ProviderStatus
+from pyllmrouter import BaseChat, Provider, ProviderStatus
 
 
 class FakeChat(BaseChat):
@@ -698,7 +698,7 @@ state on `self`); locking, retries, validation, history and async come for free.
 ## Errors and resilience
 
 ```text
-LLMError                              base of everything raised by llmrouter
+LLMError                              base of everything raised by pyllmrouter
 ├── TransientLLMError                 retryable (connection, 429/5xx, busy) – retried before the first chunk
 ├── InvalidRequestError (+ValueError) bad argument
 ├── ChatBusyError                     same thread re-entered its own open turn
@@ -715,8 +715,8 @@ LLMError                              base of everything raised by llmrouter
 
 | Symptom | Fix |
 |---|---|
-| `NoProviderAvailableError` | run `llmrouter providers`; each line says what is missing |
-| auto-detect picks a paid provider you did not want | set `LLMROUTER_PROVIDER=ollama` (or pass `provider=`) |
+| `NoProviderAvailableError` | run `pyllmrouter providers`; each line says what is missing |
+| auto-detect picks a paid provider you did not want | set `pyllmrouter_PROVIDER=ollama` (or pass `provider=`) |
 | `claude-agent-login` says "not logged in" though `claude` works | an exported `ANTHROPIC_API_KEY` is *not* a login; run `claude auth login` |
 | `agy: command not found` / not recognised | open a new terminal; add `%LOCALAPPDATA%\agy\bin` (Windows) or `~/.local/bin` to `PATH`, or set `AGY_CLI_PATH` |
 | antigravity: "not signed in (authentication required)" | run `agy` once and finish the browser sign-in |
@@ -726,16 +726,16 @@ LLMError                              base of everything raised by llmrouter
 | Ollama "not reachable" | `ollama serve`; check `OLLAMA_SERVER` |
 | llama.cpp "still loading the model" | wait – `/health` returns 503 until the model is loaded |
 | `ChatBusyError` | you called the chat again from the same thread while a stream of it was still open; finish/close it first |
-| Anthropic `400 … temperature` | not applicable – llmrouter never sends it |
+| Anthropic `400 … temperature` | not applicable – pyllmrouter never sends it |
 
-## Using llmrouter in another project
+## Using pyllmrouter in another project
 
 Depend on it straight from GitHub (pin a tag/commit for reproducibility):
 
 ```toml
 # pyproject.toml
 dependencies = [
-    "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git@main",
+    "pyllmrouter[all] @ git+https://github.com/fortalbrz/pyllmrouter.git@main",
 ]
 ```
 
@@ -773,8 +773,8 @@ documentation and tested with scripted child processes. Please open an issue if 
 
 ## Autor
 
-- **[Jorge Albuquerque](mailto:quantamentalguy@gmail.com)**, Ph.D. [[LinkedIn](https://www.linkedin.com/in/jorgealbuquerque)] [[X](https://x.com/quantamentalguy)]
-- GitHub: [fortalbrz/llmopenfinance](https://github.com/fortalbrz/llmrouter)
+- **[Jorge Albuquerque](mailto:quantamentalguy@gmail.com)**, Ph.D. [ [LinkedIn](https://www.linkedin.com/in/jorgealbuquerque) ] [ [X](https://x.com/quantamentalguy) ]
+- GitHub: [fortalbrz/pyllmrouter](https://github.com/fortalbrz/pyllmrouter)
 
 ## License
 

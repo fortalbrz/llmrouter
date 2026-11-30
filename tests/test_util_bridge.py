@@ -7,9 +7,9 @@ import sys
 
 import pytest
 
-from llmrouter import _util
-from llmrouter.bridge import iterate_async
-from llmrouter.errors import ProviderUnavailableError
+from pyllmrouter import _util
+from pyllmrouter.bridge import iterate_async
+from pyllmrouter.errors import ProviderUnavailableError
 
 
 class TestUtil:
@@ -34,7 +34,7 @@ class TestUtil:
         assert _util.module_available("anything") is False
 
     def test_require_module_raises_with_install_hint(self):
-        with pytest.raises(ProviderUnavailableError, match=r"llmrouter\[ollama\]"):
+        with pytest.raises(ProviderUnavailableError, match=r"pyllmrouter\[ollama\]"):
             _util.require_module("definitely_not_a_module_xyz", "ollama")
 
     def test_require_module_passes_for_installed(self):

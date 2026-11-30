@@ -11,10 +11,10 @@ import pytest
 from google import genai
 from google.genai import errors as genai_errors
 
-from llmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
-from llmrouter.providers import anthropic_api, gemini_api
-from llmrouter.providers.anthropic_api import AnthropicChat
-from llmrouter.providers.gemini_api import GeminiChat
+from pyllmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
+from pyllmrouter.providers import anthropic_api, gemini_api
+from pyllmrouter.providers.anthropic_api import AnthropicChat
+from pyllmrouter.providers.gemini_api import GeminiChat
 
 
 class _FakeAnthropic:

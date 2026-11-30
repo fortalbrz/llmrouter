@@ -11,10 +11,10 @@ import httpx
 import ollama
 import pytest
 
-from llmrouter.errors import LLMError, ProviderUnavailableError
-from llmrouter.providers import llamacpp, ollama as ollama_module
-from llmrouter.providers.llamacpp import LlamaCppChat, LlamaCppServer
-from llmrouter.providers.ollama import OllamaChat
+from pyllmrouter.errors import LLMError, ProviderUnavailableError
+from pyllmrouter.providers import llamacpp, ollama as ollama_module
+from pyllmrouter.providers.llamacpp import LlamaCppChat, LlamaCppServer
+from pyllmrouter.providers.ollama import OllamaChat
 
 
 def _http_error(*_a, **_k):

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidelines for any agent (human or AI) contributing to **llmrouter**. Machine-readable overview: [`llms.txt`](llms.txt),
+Guidelines for any agent (human or AI) contributing to **pyllmrouter**. Machine-readable overview: [`llms.txt`](llms.txt),
 [`llms-full.txt`](llms-full.txt). User docs: [`README.md`](README.md).
 
 ## What this is
@@ -32,11 +32,11 @@ One thread-safe, async-capable chat API over eight LLM backends with determinist
 
 ## Adding a provider
 
-1. `src/llmrouter/providers/<name>.py`: subclass `BaseChat`; set `provider`, `extra`, `default_model`, `model_env`;
+1. `src/pyllmrouter/providers/<name>.py`: subclass `BaseChat`; set `provider`, `extra`, `default_model`, `model_env`;
    implement `check_available()` (cheap, no tokens) and `_stream()`. CLI backends use `_process.stream_process`.
 2. Add a `Provider` member and a `ProviderSpec` in `registry.py` (priority = position); export it in `providers/__init__.py`.
 3. Tests in `tests/` using fakes (no network) and, for CLIs, real child processes (`python -c`); regenerate the catalogue:
-   `uv run llmrouter describe > docs/providers.json`.
+   `uv run pvpyllmrouter describe > docs/providers.json`.
 4. If the backend has an embeddings API, add an `Embedder` in `providers/embedders.py` and set `ProviderSpec.embedder`.
 5. Update the README tables, `llms.txt` and `llms-full.txt` (`tests/test_docs.py` fails if they drift).
 

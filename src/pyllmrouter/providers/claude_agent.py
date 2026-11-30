@@ -21,10 +21,10 @@ from abc import abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
-from llmrouter._util import blank_env, find_executable, getenv_first, module_available, require_module
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus, render_prompt, split_system
-from llmrouter.bridge import iterate_async
-from llmrouter.errors import LLMError
+from pyllmrouter._util import blank_env, find_executable, getenv_first, module_available, require_module
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus, render_prompt, split_system
+from pyllmrouter.bridge import iterate_async
+from pyllmrouter.errors import LLMError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterator
@@ -174,7 +174,7 @@ class ClaudeAgentTokenChat(_ClaudeAgentChat):
         Raises:
             ProviderUnavailableError: If ``CLAUDE_CODE_OAUTH_TOKEN`` is unset.
         """
-        from llmrouter.errors import ProviderUnavailableError
+        from pyllmrouter.errors import ProviderUnavailableError
 
         super().__init__(model)
         if not getenv_first(TOKEN_ENV):
