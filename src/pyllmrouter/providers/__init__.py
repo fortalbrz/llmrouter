@@ -1,13 +1,13 @@
-"""Concrete chat backends (imported lazily by :mod:`llmrouter.registry`)."""
+"""Concrete chat backends (imported lazily by :mod:`pyllmrouter.registry`)."""
 
-from llmrouter.providers.anthropic_api import AnthropicChat
-from llmrouter.providers.antigravity_cli import AntigravityChat
-from llmrouter.providers.claude_agent import ClaudeAgentLoginChat, ClaudeAgentTokenChat
-from llmrouter.providers.codex import CodexChat
-from llmrouter.providers.embedders import GeminiEmbedder, LlamaCppEmbedder, OllamaEmbedder
-from llmrouter.providers.gemini_api import GeminiChat
-from llmrouter.providers.llamacpp import LlamaCppChat, LlamaCppServer
-from llmrouter.providers.ollama import OllamaChat
+from pyllmrouter.providers.anthropic_api import AnthropicChat
+from pyllmrouter.providers.antigravity_cli import AntigravityChat
+from pyllmrouter.providers.claude_agent import ClaudeAgentLoginChat, ClaudeAgentTokenChat
+from pyllmrouter.providers.codex import CodexChat
+from pyllmrouter.providers.embedders import GeminiEmbedder, LlamaCppEmbedder, OllamaEmbedder
+from pyllmrouter.providers.gemini_api import GeminiChat
+from pyllmrouter.providers.llamacpp import LlamaCppChat, LlamaCppServer
+from pyllmrouter.providers.ollama import OllamaChat
 
 __all__ = [
     "AnthropicChat",

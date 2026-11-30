@@ -14,13 +14,13 @@ from typing import ClassVar
 
 import httpx
 
-from llmrouter._util import getenv_first, module_available, require_module
-from llmrouter.base import Provider, ProviderStatus
-from llmrouter.embeddings import BaseEmbedder, Vector
-from llmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
-from llmrouter.providers.gemini_api import KEY_ENV as GEMINI_KEY_ENV
-from llmrouter.providers.llamacpp import DEFAULT_SERVER as LLAMACPP_DEFAULT_SERVER, _auth_headers, server_health
-from llmrouter.providers.ollama import ollama_server_url
+from pyllmrouter._util import getenv_first, module_available, require_module
+from pyllmrouter.base import Provider, ProviderStatus
+from pyllmrouter.embeddings import BaseEmbedder, Vector
+from pyllmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
+from pyllmrouter.providers.gemini_api import KEY_ENV as GEMINI_KEY_ENV
+from pyllmrouter.providers.llamacpp import DEFAULT_SERVER as LLAMACPP_DEFAULT_SERVER, _auth_headers, server_health
+from pyllmrouter.providers.ollama import ollama_server_url
 
 logger = logging.getLogger(__name__)
 

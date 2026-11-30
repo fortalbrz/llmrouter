@@ -581,7 +581,7 @@ class TestEmbeddingRegistry:
 
     def test_environment_variable_selects_the_provider_without_probing(self, monkeypatch):
         calls = _only_embedders(monkeypatch, {Provider.GEMINI})
-        monkeypatch.setenv("pyllmrouter_EMBEDDING_PROVIDER", "ollama")
+        monkeypatch.setenv("LLMROUTER_EMBEDDING_PROVIDER", "ollama")
         assert registry.resolve_embedding_provider() is Provider.OLLAMA
         assert registry.resolve_embedding_provider("gemini") is Provider.GEMINI  # argument wins
         assert calls == []
@@ -593,7 +593,7 @@ class TestEmbeddingRegistry:
 
     def test_chat_provider_variable_does_not_leak_into_embeddings(self, monkeypatch):
         _only_embedders(monkeypatch, {Provider.OLLAMA})
-        monkeypatch.setenv("pyllmrouter_PROVIDER", "anthropic")
+        monkeypatch.setenv("LLMROUTER_PROVIDER", "anthropic")
         assert registry.resolve_embedding_provider() is Provider.OLLAMA
 
     def test_an_incapable_explicit_provider_is_an_error_not_a_fallback(self):

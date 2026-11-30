@@ -32,10 +32,10 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from llmrouter._process import CliError, stream_process
-from llmrouter._util import find_executable, getenv_first, module_available
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus, render_prompt, split_system
-from llmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError, TransientLLMError
+from pyllmrouter._process import CliError, stream_process
+from pyllmrouter._util import find_executable, getenv_first, module_available
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus, render_prompt, split_system
+from pyllmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -213,7 +213,7 @@ class CodexChat(BaseChat):
         from openai_codex import ApprovalMode, Codex, CodexError, Sandbox, ServerBusyError
 
         timed_out = threading.Event()
-        with tempfile.TemporaryDirectory(prefix="llmrouter-codex-") as workdir:
+        with tempfile.TemporaryDirectory(prefix="pyllmrouter-codex-") as workdir:
             try:
                 with Codex() as codex:
                     thread = codex.thread_start(
@@ -274,7 +274,7 @@ class CodexChat(BaseChat):
         """
         if system:
             prompt = f"<system>\n{system}\n</system>\n{prompt}"
-        with tempfile.TemporaryDirectory(prefix="llmrouter-codex-") as workdir:
+        with tempfile.TemporaryDirectory(prefix="pyllmrouter-codex-") as workdir:
             try:
                 yield from stream_process(
                     self._cli_command(), label="Codex CLI", timeout=self.timeout, stdin_data=prompt, cwd=workdir

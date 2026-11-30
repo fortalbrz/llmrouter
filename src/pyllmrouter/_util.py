@@ -7,7 +7,7 @@ import os
 import shutil
 from typing import TYPE_CHECKING
 
-from llmrouter.errors import ProviderUnavailableError
+from pyllmrouter.errors import ProviderUnavailableError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

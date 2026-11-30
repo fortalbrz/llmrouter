@@ -48,7 +48,7 @@ def test_embeddings_are_documented_everywhere():
     for doc in ("README.md", "llms.txt", "llms-full.txt", "AGENTS.md"):
         assert "mbedding" in (ROOT / doc).read_text(encoding="utf-8"), doc
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    for needle in ("create_embedder", "pyllmrouter_EMBEDDING_PROVIDER", "pyllmrouter embed", "signature"):
+    for needle in ("create_embedder", "LLMROUTER_EMBEDDING_PROVIDER", "pyllmrouter embed", "signature"):
         assert needle in readme, needle
 
 

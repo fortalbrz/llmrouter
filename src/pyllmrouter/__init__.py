@@ -2,7 +2,7 @@
 
 Quick start::
 
-    from llmrouter import create_chat
+    from pyllmrouter import create_chat
 
     chat = create_chat()                      # auto-detect (priority order below)
     chat = create_chat("ollama", "qwen3:8b")  # or pick explicitly
@@ -15,10 +15,10 @@ Priority order used by auto-detection (only when no provider is set):
 
 from __future__ import annotations
 
-from llmrouter._version import __version__
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
-from llmrouter.embeddings import BaseEmbedder, Vector
-from llmrouter.errors import (
+from pyllmrouter._version import __version__
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus
+from pyllmrouter.embeddings import BaseEmbedder, Vector
+from pyllmrouter.errors import (
     ChatBusyError,
     InvalidRequestError,
     LLMError,
@@ -27,7 +27,7 @@ from llmrouter.errors import (
     TransientLLMError,
     UnknownProviderError,
 )
-from llmrouter.providers import (
+from pyllmrouter.providers import (
     AnthropicChat,
     AntigravityChat,
     ClaudeAgentLoginChat,
@@ -41,7 +41,7 @@ from llmrouter.providers import (
     OllamaChat,
     OllamaEmbedder,
 )
-from llmrouter.registry import (
+from pyllmrouter.registry import (
     PROVIDER_ORDER,
     acomplete,
     acreate_chat,

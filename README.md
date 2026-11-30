@@ -21,12 +21,20 @@ print(chat.chat("Name three primary colours."))
 
 ## Contents
 
-1. [Why](#why) · 2. [Install](#install) · 3. [Quick start](#quick-start) ·
-4. [How a provider is chosen](#how-a-provider-is-chosen) · 5. [Provider guides](#provider-guides) ·
-6. [Python API](#python-api) · [Embeddings](#embeddings) · 7. [Concurrency, async and robustness](#concurrency-async-and-robustness) ·
-8. [Command line](#command-line) · 9. [Environment variables](#environment-variables) · 10. [Recipes](#recipes) ·
-11. [Errors and resilience](#errors-and-resilience) · 12. [Troubleshooting](#troubleshooting) ·
-13. [Using pyllmrouter in another project](#using-pyllmrouter-in-another-project) · 14. [Development](#development) ·
+1. [Why](#why) 
+2. [Install](#install) 
+3. [Quick start](#quick-start) 
+4. [How a provider is chosen](#how-a-provider-is-chosen) 
+5. [Provider guides](#provider-guides) 
+6. [Python API](#python-api) · [Embeddings](#embeddings) 
+7. [Concurrency, async and robustness](#concurrency-async-and-robustness) 
+8. [Command line](#command-line) 
+9. [Environment variables](#environment-variables) 
+10. [Recipes](#recipes) ·
+11. [Errors and resilience](#errors-and-resilience) 
+12. [Troubleshooting](#troubleshooting) 
+13. [Using pyllmrouter in another project](#using-pyllmrouter-in-another-project) 
+14. [Development](#development) ·
 15. [Verification status](#verification-status)
 
 ---
@@ -108,7 +116,7 @@ print(complete("Translate 'bom dia' to English", provider="claude"))
 
 Provider selection has exactly two modes:
 
-1. **A provider is set** – by the `provider` argument, `--provider`, or the `pyllmrouter_PROVIDER` environment
+1. **A provider is set** – by the `provider` argument, `--provider`, or the `LLMROUTER_PROVIDER` environment
    variable (argument wins over variable). That provider is used. **No probing happens.** If it is unusable you get
    a precise error (missing credential, missing SDK, …). An unknown name is an error, never a silent fallback.
 2. **No provider is set** (`None`, `""` or `"auto"`) – **auto-detection** walks all eight providers in this order and
@@ -141,7 +149,7 @@ Accepted spellings (case-insensitive, `_`/space ≡ `-`): the canonical ids abov
 > so the id now resolves (with a deprecation warning) to `antigravity`. See [provider 5](#5-antigravity--antigravity-cli-agy).
 
 > **Note on the default.** Because auto-detection prefers Claude, a machine that has `ANTHROPIC_API_KEY` set will use it
-> when you give no provider. To stay local, set `pyllmrouter_PROVIDER=ollama`.
+> when you give no provider. To stay local, set `LLMROUTER_PROVIDER=ollama`.
 
 ## Provider guides
 
@@ -152,7 +160,7 @@ Every provider honours `model=` (or its own environment variable); a blank model
 Uses your Claude subscription through the official [Claude Agent SDK].
 
 ```bash
-pip install "pyllmrouter[claude-agent] @ git+https://github.com/fortalbrz/pyllmrouter.git"
+pip install "pyllmrouter[claude-agent] 
 claude setup-token                      # one-off: creates a long-lived OAuth token (valid for 1 year)
 export CLAUDE_CODE_OAUTH_TOKEN=...      # PowerShell: $env:CLAUDE_CODE_OAUTH_TOKEN = "..."
 pyllmrouter ask -p claude-agent-token "hello"
@@ -186,7 +194,7 @@ pyllmrouter ask -p claude-agent-login "hello"
 ### 3. `anthropic` – Claude API key
 
 ```bash
-pip install "pyllmrouter[anthropic] @ git+https://github.com/fortalbrz/pyllmrouter.git"
+pip install "pyllmrouter[anthropic] 
 export ANTHROPIC_API_KEY=sk-ant-...      # legacy name CLAUDE_TOKEN is also read
 pyllmrouter ask -p anthropic "hello"
 ```
@@ -201,7 +209,7 @@ pyllmrouter ask -p anthropic "hello"
 ### 4. `gemini` – Gemini API key (`google-genai`)
 
 ```bash
-pip install "pyllmrouter[gemini] @ git+https://github.com/fortalbrz/pyllmrouter.git"
+pip install "pyllmrouter[gemini] 
 export GEMINI_API_KEY=...                # GOOGLE_API_KEY also accepted
 pyllmrouter ask -p gemini "hello"
 ```
@@ -417,7 +425,7 @@ from pyllmrouter import (
 
 | Argument | Meaning |
 |---|---|
-| `provider` | name/alias/`Provider`. `None`, `""`, `"auto"` → `pyllmrouter_PROVIDER`, then auto-detection |
+| `provider` | name/alias/`Provider`. `None`, `""`, `"auto"` → `LLMROUTER_PROVIDER`, then auto-detection |
 | `model` | model for the selected provider (blank → env var → provider default) |
 | `models` | `{provider: model}` map – use it with auto-detection, where the winner is unknown in advance; wins over `model` |
 | `default_models` | `{provider: model}` application defaults; lowest precedence (below the provider's env var) |
@@ -488,7 +496,7 @@ vectors = embed(["quick one-shot"], provider="gemini")
 ```
 
 * **Selection.** `create_embedder(provider, model, models=, default_models=)` mirrors `create_chat`: an explicit provider (or
-  `pyllmrouter_EMBEDDING_PROVIDER`) is used without probing; otherwise the first *embedding-capable* provider whose probe
+  `LLMROUTER_EMBEDDING_PROVIDER`) is used without probing; otherwise the first *embedding-capable* provider whose probe
   succeeds wins. The probe checks that the **model exists** (Ollama: `ollama pull <model>` hint). Model precedence is the same
   as for chat (`models` > `model` > `*_EMBED_MODEL` env var > `default_models` > library default). Asking for the embeddings
   of `anthropic`, `codex`, … raises `ProviderUnavailableError` listing the capable providers.
@@ -603,8 +611,8 @@ Exit codes: `0` ok · `1` runtime failure (no provider, `LLMError`) · `2` usage
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `pyllmrouter_PROVIDER` | selection | provider to use when none is passed (`auto` = detect) |
-| `pyllmrouter_EMBEDDING_PROVIDER` | embeddings | embedding provider to use when none is passed (`auto` = detect) |
+| `LLMROUTER_PROVIDER` | selection | provider to use when none is passed (`auto` = detect) |
+| `LLMROUTER_EMBEDDING_PROVIDER` | embeddings | embedding provider to use when none is passed (`auto` = detect) |
 | `OLLAMA_EMBED_MODEL`, `GEMINI_EMBED_MODEL`, `LLAMACPP_EMBED_MODEL`, `LLAMACPP_EMBED_SERVER` | embeddings | embedding model per provider, and the llama-server used for embeddings |
 | `CLAUDE_CODE_OAUTH_TOKEN` | claude-agent-token | OAuth token from `claude setup-token` |
 | `CLAUDE_CLI_PATH` | claude-agent-* | path of the `claude` binary |
@@ -716,7 +724,7 @@ LLMError                              base of everything raised by pyllmrouter
 | Symptom | Fix |
 |---|---|
 | `NoProviderAvailableError` | run `pyllmrouter providers`; each line says what is missing |
-| auto-detect picks a paid provider you did not want | set `pyllmrouter_PROVIDER=ollama` (or pass `provider=`) |
+| auto-detect picks a paid provider you did not want | set `LLMROUTER_PROVIDER=ollama` (or pass `provider=`) |
 | `claude-agent-login` says "not logged in" though `claude` works | an exported `ANTHROPIC_API_KEY` is *not* a login; run `claude auth login` |
 | `agy: command not found` / not recognised | open a new terminal; add `%LOCALAPPDATA%\agy\bin` (Windows) or `~/.local/bin` to `PATH`, or set `AGY_CLI_PATH` |
 | antigravity: "not signed in (authentication required)" | run `agy` once and finish the browser sign-in |
@@ -778,8 +786,8 @@ documentation and tested with scripted child processes. Please open an issue if 
 
 ## License
 
-[`MIT`](LICENSE).
+[`MIT`](LICENSE)
 
-[Claude Agent SDK]: https://code.claude.com/docs/en/agent-sdk/python
-[Codex Agent SDK]: https://learn.chatgpt.com/docs/codex-sdk
-[Antigravity SDK]:https://antigravity.google/product/antigravity-sdk/
+ [ [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/python) ]
+ [ [Codex Agent SDK](https://learn.chatgpt.com/docs/codex-sdk) ]
+ [] [Antigravity SDK](https://antigravity.google/product/antigravity-sdk/) ]

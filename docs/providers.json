@@ -1,7 +1,7 @@
 {
   "name": "pyllmrouter",
   "selection": {
-    "explicit": "create_chat(provider=...) or --provider; also pyllmrouter_PROVIDER",
+    "explicit": "create_chat(provider=...) or --provider; also LLMROUTER_PROVIDER",
     "auto": "only when no provider is set: first available in priority order",
     "order": [
       "claude-agent-token",
@@ -13,7 +13,7 @@
       "ollama",
       "llamacpp"
     ],
-    "embedding_explicit": "create_embedder(provider=...) or pyllmrouter_EMBEDDING_PROVIDER",
+    "embedding_explicit": "create_embedder(provider=...) or LLMROUTER_EMBEDDING_PROVIDER",
     "embedding_order": [
       "gemini",
       "ollama",

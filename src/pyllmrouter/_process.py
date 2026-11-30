@@ -15,7 +15,7 @@ import tempfile
 import threading
 from typing import TYPE_CHECKING, BinaryIO, cast
 
-from llmrouter.errors import LLMError
+from pyllmrouter.errors import LLMError
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping, Sequence

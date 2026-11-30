@@ -10,9 +10,9 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from llmrouter._util import getenv_first, module_available, require_module
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus, split_system
-from llmrouter.errors import LLMError, ProviderUnavailableError
+from pyllmrouter._util import getenv_first, module_available, require_module
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus, split_system
+from pyllmrouter.errors import LLMError, ProviderUnavailableError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

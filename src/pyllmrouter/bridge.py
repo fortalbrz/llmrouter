@@ -58,7 +58,7 @@ def iterate_async(factory: Callable[[], AsyncGenerator[T, None]]) -> Generator[T
         else:
             results.put((_DONE, None))
 
-    worker = threading.Thread(target=lambda: asyncio.run(consume()), name="llmrouter-bridge", daemon=True)
+    worker = threading.Thread(target=lambda: asyncio.run(consume()), name="pyllmrouter-bridge", daemon=True)
     worker.start()
     try:
         while True:
@@ -122,7 +122,7 @@ async def aiterate_sync(factory: Callable[[threading.Event], Iterator[T]]) -> As
                 except Exception:
                     logger.debug("closing the bridged iterator failed", exc_info=True)
 
-    worker = threading.Thread(target=work, name="llmrouter-async-bridge", daemon=True)
+    worker = threading.Thread(target=work, name="pyllmrouter-async-bridge", daemon=True)
     worker.start()
     try:
         while True:

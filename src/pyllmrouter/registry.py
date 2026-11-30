@@ -17,10 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Union
 
-from llmrouter._util import getenv_first
-from llmrouter.base import BaseChat, Provider, ProviderStatus
-from llmrouter.embeddings import BaseEmbedder, Vector
-from llmrouter.errors import LLMError, NoProviderAvailableError, ProviderUnavailableError, UnknownProviderError
+from pyllmrouter._util import getenv_first
+from pyllmrouter.base import BaseChat, Provider, ProviderStatus
+from pyllmrouter.embeddings import BaseEmbedder, Vector
+from pyllmrouter.errors import LLMError, NoProviderAvailableError, ProviderUnavailableError, UnknownProviderError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -48,7 +48,7 @@ class ProviderSpec:
         auth: How the backend authenticates.
         env_vars: Environment variables the backend reads.
         extra: pip extra that installs its SDK ("" when none is needed).
-        embedder: Embedder class name in :mod:`llmrouter.providers.embedders` ("" = no embeddings API).
+        embedder: Embedder class name in :mod:`pyllmrouter.providers.embedders` ("" = no embeddings API).
     """
 
     provider: Provider
@@ -62,7 +62,7 @@ class ProviderSpec:
     embedder: str = ""
 
 
-_P = "llmrouter.providers"
+_P = "pyllmrouter.providers"
 SPECS: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         Provider.CLAUDE_AGENT_TOKEN,
@@ -252,7 +252,7 @@ def probe_providers(providers: Iterable[str | Provider] | None = None) -> list[P
         One status per provider, in the order given (priority order by default).
     """
     order = [normalize_provider(p) for p in (providers or PROVIDER_ORDER)]
-    with ThreadPoolExecutor(max_workers=len(order) or 1, thread_name_prefix="llmrouter-probe") as pool:
+    with ThreadPoolExecutor(max_workers=len(order) or 1, thread_name_prefix="pyllmrouter-probe") as pool:
         return list(pool.map(probe_provider, order))
 
 
@@ -476,7 +476,7 @@ def probe_embedders(
         One status per provider, in the order given (priority order by default).
     """
     order = [normalize_provider(p) for p in (providers or EMBEDDING_PROVIDER_ORDER)]
-    with ThreadPoolExecutor(max_workers=len(order) or 1, thread_name_prefix="llmrouter-embed-probe") as pool:
+    with ThreadPoolExecutor(max_workers=len(order) or 1, thread_name_prefix="pyllmrouter-embed-probe") as pool:
         return list(pool.map(lambda p: probe_embedder(p, models=models, default_models=default_models), order))
 
 
@@ -718,7 +718,7 @@ def describe() -> dict[str, Any]:
         A JSON-serialisable dict: selection rules plus one entry per provider in priority order.
     """
     return {
-        "name": "llmrouter",
+        "name": "pyllmrouter",
         "selection": {
             "explicit": "create_chat(provider=...) or --provider; also LLMROUTER_PROVIDER",
             "auto": "only when no provider is set: first available in priority order",

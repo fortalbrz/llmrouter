@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 _ENV_VARS = (
-    "pyllmrouter_PROVIDER",
+    "LLMROUTER_PROVIDER",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "CLAUDE_CLI_PATH",
     "CLAUDE_AGENT_MODEL",

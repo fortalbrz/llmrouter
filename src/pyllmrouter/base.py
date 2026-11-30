@@ -10,7 +10,7 @@ Concurrency contract
   per-instance lock (other callers wait; history is never interleaved). For parallel
   throughput use one instance per worker.
 * The lock is *not* re-entrant: starting or modifying a turn from the thread that still has
-  one of its own streams open raises :class:`~llmrouter.errors.ChatBusyError` instead of
+  one of its own streams open raises :class:`~pyllmrouter.errors.ChatBusyError` instead of
   deadlocking.
 * Registry-level functions and class metadata hold no mutable shared state.
 """
@@ -27,8 +27,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, ClassVar
 
-from llmrouter.bridge import aiterate_sync
-from llmrouter.errors import ChatBusyError, InvalidRequestError, LLMError, TransientLLMError
+from pyllmrouter.bridge import aiterate_sync
+from pyllmrouter.errors import ChatBusyError, InvalidRequestError, LLMError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator, Iterator
@@ -147,7 +147,7 @@ class BaseChat(ABC):
         Args:
             model: Model name. ``None``/blank falls back to ``model_env`` then ``default_model``.
         """
-        from llmrouter._util import getenv_first
+        from pyllmrouter._util import getenv_first
 
         self.model: str = (model or "").strip() or getenv_first(*self.model_env) or self.default_model
         self.conversation_history: list[Message] = []

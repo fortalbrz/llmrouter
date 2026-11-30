@@ -14,7 +14,7 @@ no extra needed for: antigravity (external `agy` binary), llamacpp (httpx only)
 </install>
 
 <selection_rules>
-1. provider given (argument, --provider, or env pyllmrouter_PROVIDER; argument wins) -> use it, NO probing.
+1. provider given (argument, --provider, or env LLMROUTER_PROVIDER; argument wins) -> use it, NO probing.
    Unknown name -> UnknownProviderError (never a silent fallback).
 2. provider None / "" / "auto" -> auto-detect: probe in priority order, first available wins, stop there.
    Nothing available -> NoProviderAvailableError (message and .statuses list every reason).
@@ -70,7 +70,7 @@ Text embeddings share the provider model of chat but only providers with an embe
 gemini (google-genai; default gemini-embedding-001; GEMINI_EMBED_MODEL), ollama (default nomic-embed-text; OLLAMA_EMBED_MODEL),
 llamacpp (/v1/embeddings; server started with --embeddings; LLAMACPP_EMBED_MODEL, LLAMACPP_EMBED_SERVER).
 No embeddings API: claude-agent-*, anthropic, antigravity, codex -> ProviderUnavailableError listing the capable ones.
-Selection: explicit provider (create_embedder(provider=...) or env pyllmrouter_EMBEDDING_PROVIDER) -> used without probing;
+Selection: explicit provider (create_embedder(provider=...) or env LLMROUTER_EMBEDDING_PROVIDER) -> used without probing;
 otherwise auto-detect over [gemini, ollama, llamacpp] in that order; the probe checks the MODEL exists (e.g. Ollama pulled).
 Model precedence: models[p] > model > *_EMBED_MODEL env > default_models[p] > class default.
 create_embedder(provider=None, model=None, *, models=None, default_models=None, **kwargs) -> BaseEmbedder
@@ -102,7 +102,7 @@ create_chat(provider=None, model=None, *, models=None, default_models=None, **kw
 complete(prompt, *, system=None, provider=None, model=None, temperature=0.7, max_tokens=None, **kwargs) -> str
 acreate_chat(...), acomplete(...), adetect_provider(order=None), aprobe_providers(providers=None): async equivalents
 detect_provider(order=None) -> Provider           # raises NoProviderAvailableError
-resolve_provider(provider=None) -> Provider       # explicit > pyllmrouter_PROVIDER > auto-detect
+resolve_provider(provider=None) -> Provider       # explicit > LLMROUTER_PROVIDER > auto-detect
 probe_provider(p) -> ProviderStatus ; probe_providers(providers=None) -> list[ProviderStatus]   # all 8 concurrently
 describe() -> dict                                # same JSON as `pyllmrouter describe`
 
@@ -129,7 +129,7 @@ exit codes: 0 ok, 1 runtime failure, 2 usage error.
 </cli>
 
 <environment>
-pyllmrouter_PROVIDER; CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CLI_PATH; CLAUDE_AGENT_MODEL; CLAUDE_MODEL; ANTHROPIC_API_KEY;
+LLMROUTER_PROVIDER; CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CLI_PATH; CLAUDE_AGENT_MODEL; CLAUDE_MODEL; ANTHROPIC_API_KEY;
 CLAUDE_TOKEN; ANTHROPIC_MODEL; GEMINI_API_KEY; GOOGLE_API_KEY; GEMINI_MODEL; AGY_CLI_PATH; AGY_CLI_TIMEOUT; AGY_CLI_MODEL;
 AGY_CLI_MODE; CODEX_CLI_PATH; CODEX_MODEL; CODEX_HOME; CODEX_TIMEOUT; OLLAMA_SERVER; OLLAMA_HOST; OLLAMA_MODEL;
 LLAMACPP_SERVER; LLAMACPP_MODEL; LLAMACPP_API_KEY; LLAMACPP_CLI_PATH

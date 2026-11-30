@@ -1,4 +1,4 @@
-"""Command-line interface: ``llmrouter providers | detect | describe | ask | embed``.
+"""Command-line interface: ``pyllmrouter providers | detect | describe | ask | embed``.
 
 Exit codes: 0 success, 1 runtime failure (no provider, LLM error), 2 usage error.
 """
@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     Returns:
         The configured parser.
     """
-    parser = argparse.ArgumentParser(prog="llmrouter", description="Chat with any LLM backend through one interface.")
+    parser = argparse.ArgumentParser(prog="pyllmrouter", description="Chat with any LLM backend through one interface.")
     parser.add_argument("-v", "--verbose", action="store_true", help="log provider selection details to stderr")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -114,7 +114,7 @@ def _cmd_embed(args: argparse.Namespace) -> int:
     """
     texts = list(args.texts) or [line for line in sys.stdin.read().splitlines() if line.strip()]
     if not texts:
-        _err("llmrouter embed: no text given")
+        _err("pyllmrouter embed: no text given")
         return 2
     embedder = create_embedder(args.provider, args.model)
     vectors = embedder.embed(texts)
@@ -136,7 +136,7 @@ def _cmd_ask(args: argparse.Namespace) -> int:
     """
     prompt = args.prompt if args.prompt is not None else sys.stdin.read()
     if not prompt.strip():
-        _err("llmrouter ask: empty prompt")
+        _err("pyllmrouter ask: empty prompt")
         return 2
     chat = create_chat(args.provider, args.model)
     if args.system:
@@ -152,7 +152,7 @@ def _cmd_ask(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point of the ``llmrouter`` command.
+    """Entry point of the ``pyllmrouter`` command.
 
     Args:
         argv: Argument vector without the program name (``None`` = ``sys.argv[1:]``).
@@ -164,7 +164,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.verbose:
         handler = logging.StreamHandler(sys.stderr)
         handler.setFormatter(logging.Formatter("%(name)s: %(message)s"))
-        package_logger = logging.getLogger("llmrouter")
+        package_logger = logging.getLogger("pyllmrouter")
         package_logger.addHandler(handler)
         package_logger.setLevel(logging.DEBUG)
     try:
@@ -180,7 +180,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_embed(args)
         return _cmd_ask(args)
     except LLMError as exc:
-        _err(f"llmrouter: {exc}")
+        _err(f"pyllmrouter: {exc}")
         return 1
 
 

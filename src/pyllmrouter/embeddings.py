@@ -1,11 +1,11 @@
 """Provider-independent text embeddings.
 
-Same philosophy as :mod:`llmrouter.base`: a backend implements only :meth:`BaseEmbedder._embed_batch`
+Same philosophy as :mod:`pyllmrouter.base`: a backend implements only :meth:`BaseEmbedder._embed_batch`
 and :meth:`BaseEmbedder.check_available`; batching, validation, retries, error normalisation and the
 async API live here, once.
 
 Only some providers can embed text: **gemini**, **ollama** and **llamacpp**. Claude, Codex and
-Antigravity have no embeddings API (use :func:`llmrouter.registry.embedding_provider_names` to list
+Antigravity have no embeddings API (use :func:`pyllmrouter.registry.embedding_provider_names` to list
 the capable ones).
 
 Concurrency: an embedder holds no per-call state, so one instance may be shared freely between
@@ -24,9 +24,9 @@ import random
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, ClassVar
 
-from llmrouter import base
-from llmrouter.base import Provider, ProviderStatus
-from llmrouter.errors import InvalidRequestError, LLMError, TransientLLMError
+from pyllmrouter import base
+from pyllmrouter.base import Provider, ProviderStatus
+from pyllmrouter.errors import InvalidRequestError, LLMError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -68,7 +68,7 @@ class BaseEmbedder(ABC):
         Raises:
             InvalidRequestError: If ``batch_size`` is not a positive integer.
         """
-        from llmrouter._util import getenv_first
+        from pyllmrouter._util import getenv_first
 
         self.model: str = (model or "").strip() or getenv_first(*self.model_env) or self.default_model
         if batch_size is not None and (

@@ -2,7 +2,7 @@
 
 Google retired "Sign in with Google" for individual accounts in the legacy Gemini CLI on
 2026-06-18 and migrated those users (Free, Google AI Pro, Google AI Ultra) to the Antigravity
-CLI, a standalone binary that uses the plan's quota. llmrouter therefore drives ``agy`` in
+CLI, a standalone binary that uses the plan's quota. pyllmrouter therefore drives ``agy`` in
 headless mode through :mod:`subprocess`::
 
     agy -p "<prompt>" --output-format stream-json [--model <slug>] [--mode <mode>]
@@ -30,10 +30,10 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from llmrouter._process import CliError, stream_process
-from llmrouter._util import find_executable, getenv_first
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus, render_prompt, split_system
-from llmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError
+from pyllmrouter._process import CliError, stream_process
+from pyllmrouter._util import find_executable, getenv_first
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus, render_prompt, split_system
+from pyllmrouter.errors import InvalidRequestError, LLMError, ProviderUnavailableError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -223,7 +223,7 @@ class AntigravityChat(BaseChat):
                 f"prompt is {len(prompt)} characters; agy takes it on the command line "
                 f"(limit {_MAX_PROMPT_CHARS}). Use another provider for long prompts."
             )
-        with tempfile.TemporaryDirectory(prefix="llmrouter-agy-") as workdir:
+        with tempfile.TemporaryDirectory(prefix="pyllmrouter-agy-") as workdir:
             try:
                 yield from _parse_events(
                     stream_process(

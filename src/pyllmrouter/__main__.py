@@ -1,7 +1,7 @@
-"""Allow ``python -m llmrouter``."""
+"""Allow ``python -m pyllmrouter``."""
 
 import sys
 
-from llmrouter.cli import main
+from pyllmrouter.cli import main
 
 sys.exit(main())

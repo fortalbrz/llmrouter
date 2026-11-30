@@ -25,9 +25,9 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 import httpx
 
-from llmrouter._util import find_executable, getenv_first
-from llmrouter.base import BaseChat, Message, Provider, ProviderStatus
-from llmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
+from pyllmrouter._util import find_executable, getenv_first
+from pyllmrouter.base import BaseChat, Message, Provider, ProviderStatus
+from pyllmrouter.errors import LLMError, ProviderUnavailableError, TransientLLMError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence

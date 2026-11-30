@@ -196,12 +196,12 @@ class TestResolveProvider:
 
     def test_env_variable_skips_detection(self, monkeypatch):
         calls = _only_available(monkeypatch, {Provider.GEMINI})
-        monkeypatch.setenv("pyllmrouter_PROVIDER", "llamacpp")
+        monkeypatch.setenv("LLMROUTER_PROVIDER", "llamacpp")
         assert registry.resolve_provider() is Provider.LLAMACPP
         assert calls == []
 
     def test_explicit_beats_env(self, monkeypatch):
-        monkeypatch.setenv("pyllmrouter_PROVIDER", "llamacpp")
+        monkeypatch.setenv("LLMROUTER_PROVIDER", "llamacpp")
         assert registry.resolve_provider("gemini") is Provider.GEMINI
 
     @pytest.mark.parametrize("unset", [None, "", "  ", "auto", "AUTO"])
@@ -211,7 +211,7 @@ class TestResolveProvider:
 
     def test_auto_in_env_triggers_detection(self, monkeypatch):
         _only_available(monkeypatch, {Provider.GEMINI})
-        monkeypatch.setenv("pyllmrouter_PROVIDER", "auto")
+        monkeypatch.setenv("LLMROUTER_PROVIDER", "auto")
         assert registry.resolve_provider() is Provider.GEMINI
 
     def test_unknown_explicit_provider_is_an_error_not_a_fallback(self, monkeypatch):

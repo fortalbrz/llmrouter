@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from llmrouter.base import ProviderStatus
+    from pyllmrouter.base import ProviderStatus
 
 
 class LLMError(RuntimeError):
@@ -21,7 +21,7 @@ class LLMError(RuntimeError):
 class TransientLLMError(LLMError):
     """A failure that is worth retrying (connection refused, HTTP 429/5xx, server busy).
 
-    Raised by providers; :class:`llmrouter.base.BaseChat` retries it with exponential backoff
+    Raised by providers; :class:`pyllmrouter.base.BaseChat` retries it with exponential backoff
     **only if no output chunk was produced yet**, so a retry can never duplicate text.
     """
 
