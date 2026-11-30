@@ -1,8 +1,12 @@
 .DEFAULT_GOAL := help
-.PHONY: help sync format lint typecheck test check build clean publish
+.PHONY: help sync format lint typecheck test check build clean install-venv install-system publish
+
+# Portable on Windows (cmd/PowerShell) and POSIX shells: no grep/awk/rm/test and no
+# inline python -c quoting. Helper steps live in scripts/mk.py and run through uv.
+MK := uv run python scripts/mk.py
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
+	@$(MK) help
 
 sync: ## Install all dependencies and extras
 	uv sync --all-extras
@@ -25,8 +29,14 @@ build: clean ## Build sdist and wheel into dist/
 	uv build
 
 clean: ## Remove build artifacts
-	rm -rf dist build
+	@$(MK) clean
+
+install-venv: build ## Build and install the package into the project's .venv
+	@$(MK) install-venv
+
+install-system: build ## Build and install the package into the system Python
+	@$(MK) install-system
 
 publish: check build ## Publish to PyPI using the UV_PUBLISH_TOKEN environment variable
-	@test -n "$$UV_PUBLISH_TOKEN" || { echo "UV_PUBLISH_TOKEN is not set" >&2; exit 1; }
-	uv publish dist/*
+	@$(MK) require-token
+	uv publish
