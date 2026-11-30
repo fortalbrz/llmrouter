@@ -70,7 +70,7 @@ class AnthropicChat(BaseChat):
         if not getenv_first(*KEY_ENV):
             return ProviderStatus(cls.provider, False, "ANTHROPIC_API_KEY is not set")
         if not module_available("anthropic"):
-            return ProviderStatus(cls.provider, False, "anthropic not installed (pip install 'llmrouter[anthropic]')")
+            return ProviderStatus(cls.provider, False, "anthropic not installed (pip install 'pyllmrouter[anthropic]')")
         return ProviderStatus(cls.provider, True, "ANTHROPIC_API_KEY is set")
 
     def _stream(self, messages: list[Message], temperature: float | None, max_tokens: int | None) -> Iterator[str]:

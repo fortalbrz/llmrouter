@@ -735,7 +735,7 @@ def describe() -> dict[str, Any]:
                 "auth": spec.auth,
                 "env_vars": list(spec.env_vars),
                 "embeddings": bool(spec.embedder),
-                "install": f"pip install 'llmrouter[{spec.extra}]'" if spec.extra else "pip install llmrouter",
+                "install": f"pip install 'pyllmrouter[{spec.extra}]'" if spec.extra else "pip install pyllmrouter",
             }
             for index, spec in enumerate(SPECS, start=1)
         ],

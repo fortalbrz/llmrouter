@@ -191,7 +191,7 @@ class ClaudeAgentTokenChat(_ClaudeAgentChat):
             return ProviderStatus(cls.provider, False, f"{TOKEN_ENV} is not set")
         if not module_available("claude_agent_sdk"):
             return ProviderStatus(
-                cls.provider, False, "claude-agent-sdk not installed (pip install 'llmrouter[claude-agent]')"
+                cls.provider, False, "claude-agent-sdk not installed (pip install 'pyllmrouter[claude-agent]')"
             )
         return ProviderStatus(cls.provider, True, f"{TOKEN_ENV} is set")
 
@@ -218,7 +218,7 @@ class ClaudeAgentLoginChat(_ClaudeAgentChat):
         """
         if not module_available("claude_agent_sdk"):
             return ProviderStatus(
-                cls.provider, False, "claude-agent-sdk not installed (pip install 'llmrouter[claude-agent]')"
+                cls.provider, False, "claude-agent-sdk not installed (pip install 'pyllmrouter[claude-agent]')"
             )
         logged_in, detail = claude_login_status()
         return ProviderStatus(cls.provider, logged_in, detail)

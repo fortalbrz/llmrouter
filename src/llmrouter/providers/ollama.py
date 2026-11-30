@@ -73,7 +73,7 @@ class OllamaChat(BaseChat):
             The probe result.
         """
         if not module_available("ollama"):
-            return ProviderStatus(cls.provider, False, "ollama not installed (pip install 'llmrouter[ollama]')")
+            return ProviderStatus(cls.provider, False, "ollama not installed (pip install 'pyllmrouter[ollama]')")
         url = ollama_server_url()
         try:
             response = httpx.get(f"{url}/api/tags", timeout=_PROBE_TIMEOUT_S)

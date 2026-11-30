@@ -53,12 +53,12 @@ print(chat.chat("Name three primary colours."))
 
 ```bash
 # everything (all provider SDKs)
-uv add "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
+uv add "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
 # or with pip
-pip install "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
 
 # only what you use
-pip install "llmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
 ```
 
 | Extra | Installs | Needed by provider |
@@ -152,7 +152,7 @@ Every provider honours `model=` (or its own environment variable); a blank model
 Uses your Claude subscription through the official [Claude Agent SDK].
 
 ```bash
-pip install "llmrouter[claude-agent] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[claude-agent] @ git+https://github.com/fortalbrz/llmrouter.git"
 claude setup-token                      # one-off: creates a long-lived OAuth token (valid for 1 year)
 export CLAUDE_CODE_OAUTH_TOKEN=...      # PowerShell: $env:CLAUDE_CODE_OAUTH_TOKEN = "..."
 llmrouter ask -p claude-agent-token "hello"
@@ -186,7 +186,7 @@ llmrouter ask -p claude-agent-login "hello"
 ### 3. `anthropic` – Claude API key
 
 ```bash
-pip install "llmrouter[anthropic] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[anthropic] @ git+https://github.com/fortalbrz/llmrouter.git"
 export ANTHROPIC_API_KEY=sk-ant-...      # legacy name CLAUDE_TOKEN is also read
 llmrouter ask -p anthropic "hello"
 ```
@@ -201,7 +201,7 @@ llmrouter ask -p anthropic "hello"
 ### 4. `gemini` – Gemini API key (`google-genai`)
 
 ```bash
-pip install "llmrouter[gemini] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[gemini] @ git+https://github.com/fortalbrz/llmrouter.git"
 export GEMINI_API_KEY=...                # GOOGLE_API_KEY also accepted
 llmrouter ask -p gemini "hello"
 ```
@@ -300,7 +300,7 @@ Then add the **official Python SDK** (recommended – it streams token deltas an
 CLI is optional):
 
 ```bash
-pip install "llmrouter[codex] @ git+https://github.com/fortalbrz/llmrouter.git"   # installs openai-codex (import openai_codex)
+pip install "pyllmrouter[codex] @ git+https://github.com/fortalbrz/llmrouter.git"   # installs openai-codex (import openai_codex)
 llmrouter ask -p codex "hello"
 ```
 
@@ -328,7 +328,7 @@ chat = create_chat("codex", backend="cli")  # force `codex exec` (also "sdk" / "
 ### 7. `ollama` – Ollama server
 
 ```bash
-pip install "llmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[ollama] @ git+https://github.com/fortalbrz/llmrouter.git"
 ollama serve & ollama pull qwen3:8b
 llmrouter ask -p ollama -m qwen3:8b "hello"
 ```
@@ -722,7 +722,7 @@ LLMError                              base of everything raised by llmrouter
 | antigravity: "not signed in (authentication required)" | run `agy` once and finish the browser sign-in |
 | `gemini-cli` deprecation warning | the legacy Gemini CLI lost Google sign-in for individuals; use `antigravity` (or `gemini` with an API key) |
 | codex: "not authenticated" / 401 `invalid_api_key` | run `codex`, choose **Sign in with ChatGPT** (an old API key stored by `codex login` is rejected by OpenAI) |
-| `ProviderUnavailableError … pip install 'llmrouter[…]'` | install the named extra |
+| `ProviderUnavailableError … pip install 'pyllmrouter[…]'` | install the named extra |
 | Ollama "not reachable" | `ollama serve`; check `OLLAMA_SERVER` |
 | llama.cpp "still loading the model" | wait – `/health` returns 503 until the model is loaded |
 | `ChatBusyError` | you called the chat again from the same thread while a stream of it was still open; finish/close it first |
@@ -735,7 +735,7 @@ Depend on it straight from GitHub (pin a tag/commit for reproducibility):
 ```toml
 # pyproject.toml
 dependencies = [
-    "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git@main",
+    "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git@main",
 ]
 ```
 

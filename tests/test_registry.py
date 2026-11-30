@@ -302,6 +302,6 @@ class TestDescribe:
         assert data["selection"]["order"] == ORDER
         assert [p["id"] for p in data["providers"]] == ORDER
         assert [p["priority"] for p in data["providers"]] == list(range(1, 9))
-        assert data["providers"][0]["install"] == "pip install 'llmrouter[claude-agent]'"
-        assert data["providers"][4]["install"] == "pip install llmrouter"  # antigravity needs no extra
-        assert data["providers"][5]["install"] == "pip install 'llmrouter[codex]'"
+        assert data["providers"][0]["install"] == "pip install 'pyllmrouter[claude-agent]'"
+        assert data["providers"][4]["install"] == "pip install pyllmrouter"  # antigravity needs no extra
+        assert data["providers"][5]["install"] == "pip install 'pyllmrouter[codex]'"

@@ -89,7 +89,7 @@ class OllamaEmbedder(BaseEmbedder):
             The probe result.
         """
         if not module_available("ollama"):
-            return ProviderStatus(cls.provider, False, "ollama not installed (pip install 'llmrouter[ollama]')")
+            return ProviderStatus(cls.provider, False, "ollama not installed (pip install 'pyllmrouter[ollama]')")
         wanted = (model or "").strip() or getenv_first(*cls.model_env) or cls.default_model
         url = ollama_server_url()
         try:
@@ -276,7 +276,7 @@ class GeminiEmbedder(BaseEmbedder):
         if not getenv_first(*GEMINI_KEY_ENV):
             return ProviderStatus(cls.provider, False, "GEMINI_API_KEY is not set")
         if not module_available("google.genai"):
-            return ProviderStatus(cls.provider, False, "google-genai not installed (pip install 'llmrouter[gemini]')")
+            return ProviderStatus(cls.provider, False, "google-genai not installed (pip install 'pyllmrouter[gemini]')")
         return ProviderStatus(cls.provider, True, "GEMINI_API_KEY is set")
 
     def _embed_batch(self, texts: list[str]) -> list[Vector]:

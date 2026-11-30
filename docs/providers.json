@@ -38,7 +38,7 @@
         "CLAUDE_MODEL"
       ],
       "embeddings": false,
-      "install": "pip install 'llmrouter[claude-agent]'"
+      "install": "pip install 'pyllmrouter[claude-agent]'"
     },
     {
       "priority": 2,
@@ -58,7 +58,7 @@
         "CLAUDE_MODEL"
       ],
       "embeddings": false,
-      "install": "pip install 'llmrouter[claude-agent]'"
+      "install": "pip install 'pyllmrouter[claude-agent]'"
     },
     {
       "priority": 3,
@@ -77,7 +77,7 @@
         "ANTHROPIC_MODEL"
       ],
       "embeddings": false,
-      "install": "pip install 'llmrouter[anthropic]'"
+      "install": "pip install 'pyllmrouter[anthropic]'"
     },
     {
       "priority": 4,
@@ -97,7 +97,7 @@
         "GEMINI_EMBED_MODEL"
       ],
       "embeddings": true,
-      "install": "pip install 'llmrouter[gemini]'"
+      "install": "pip install 'pyllmrouter[gemini]'"
     },
     {
       "priority": 5,
@@ -117,7 +117,7 @@
         "AGY_CLI_MODE"
       ],
       "embeddings": false,
-      "install": "pip install llmrouter"
+      "install": "pip install pyllmrouter"
     },
     {
       "priority": 6,
@@ -137,7 +137,7 @@
         "CODEX_TIMEOUT"
       ],
       "embeddings": false,
-      "install": "pip install 'llmrouter[codex]'"
+      "install": "pip install 'pyllmrouter[codex]'"
     },
     {
       "priority": 7,
@@ -154,7 +154,7 @@
         "OLLAMA_EMBED_MODEL"
       ],
       "embeddings": true,
-      "install": "pip install 'llmrouter[ollama]'"
+      "install": "pip install 'pyllmrouter[ollama]'"
     },
     {
       "priority": 8,
@@ -176,7 +176,7 @@
         "LLAMACPP_EMBED_MODEL"
       ],
       "embeddings": true,
-      "install": "pip install llmrouter"
+      "install": "pip install pyllmrouter"
     }
   ]
 }

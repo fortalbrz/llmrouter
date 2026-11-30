@@ -168,12 +168,12 @@ class CodexChat(BaseChat):
             return "sdk"
         if self.backend == "sdk":
             raise ProviderUnavailableError(
-                "Python package 'openai_codex' is not installed: pip install 'llmrouter[codex]'"
+                "Python package 'openai_codex' is not installed: pip install 'pyllmrouter[codex]'"
             )
         if codex_executable():
             return "cli"
         raise ProviderUnavailableError(
-            "Codex is not installed: pip install 'llmrouter[codex]' or npm install -g @openai/codex"
+            "Codex is not installed: pip install 'pyllmrouter[codex]' or npm install -g @openai/codex"
         )
 
     def _stream(self, messages: list[Message], temperature: float | None, max_tokens: int | None) -> Iterator[str]:

@@ -53,7 +53,7 @@ class GeminiChat(BaseChat):
         if not getenv_first(*KEY_ENV):
             return ProviderStatus(cls.provider, False, "GEMINI_API_KEY is not set")
         if not module_available("google.genai"):
-            return ProviderStatus(cls.provider, False, "google-genai not installed (pip install 'llmrouter[gemini]')")
+            return ProviderStatus(cls.provider, False, "google-genai not installed (pip install 'pyllmrouter[gemini]')")
         return ProviderStatus(cls.provider, True, "GEMINI_API_KEY is set")
 
     def _stream(self, messages: list[Message], temperature: float | None, max_tokens: int | None) -> Iterator[str]:

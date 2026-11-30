@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/llmrouter
+      url: https://pypi.org/p/pyllmrouter
     permissions:
       id-token: write # required for trusted publishing
     steps:

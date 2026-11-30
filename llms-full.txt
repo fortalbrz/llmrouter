@@ -8,7 +8,7 @@ Repository: https://github.com/fortalbrz/llmrouter   License: MIT   Python: >=3.
 </summary>
 
 <install>
-pip install "llmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
+pip install "pyllmrouter[all] @ git+https://github.com/fortalbrz/llmrouter.git"
 extras: claude-agent (claude-agent-sdk), anthropic (anthropic), gemini (google-genai), codex (openai-codex), ollama (ollama), all
 no extra needed for: antigravity (external `agy` binary), llamacpp (httpx only)
 </install>

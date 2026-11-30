@@ -56,7 +56,7 @@ def require_module(module: str, extra: str) -> None:
     """
     if not module_available(module):
         raise ProviderUnavailableError(
-            f"Python package '{module}' is not installed. Run: pip install 'llmrouter[{extra}]'"
+            f"Python package '{module}' is not installed. Run: pip install 'pyllmrouter[{extra}]'"
         )
 
 
